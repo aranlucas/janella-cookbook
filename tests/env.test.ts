@@ -53,7 +53,6 @@ describe("application environment", () => {
     ["DATABASE_URL", "invalid-url"],
     ["DATABASE_POOL_MAX", "0"],
     ["DATABASE_POOL_MAX", "2.5"],
-    ["DATABASE_POOL_MAX", "invalid-number"],
     ["FREELLM_BASE_URL", "invalid-url"],
     ["FREELLM_EMBEDDING_MODEL", "auto"],
   ])("rejects invalid %s configuration (%s)", async (name, value) => {

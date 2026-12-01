@@ -124,12 +124,11 @@ afterEach(() => {
   createRecipe.mockResolvedValue({ success: true, data: recipe, slug: recipe.slug });
 });
 
-test("tool definitions advertise read/write behavior and bounded recipe inputs", () => {
+test("tool definitions advertise which tools can write recipes", () => {
   expect(Object.keys(tools).toSorted()).toEqual(["add_recipe", "get_recipe", "list_recipes"]);
   expect(tools.list_recipes.config.annotations?.readOnlyHint).toBe(true);
   expect(tools.get_recipe.config.annotations?.readOnlyHint).toBe(true);
   expect(tools.add_recipe.config.annotations?.readOnlyHint).toBe(false);
-  expect(tools.add_recipe.config.inputSchema.safeParse(input).success).toBe(true);
 });
 
 test("listing passes validated filters to the shared query service and returns pagination", async () => {

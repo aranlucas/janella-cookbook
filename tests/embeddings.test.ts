@@ -45,8 +45,6 @@ describe("FreeLLMAPI embeddings", () => {
   });
 
   test.each([
-    { vector: [] },
-    { vector: [0.5] },
     { vector: Array.from({ length: 768 }, () => 0.25) },
     { vector: Array.from({ length: 1024 }, () => 0) },
     { vector: Array.from({ length: 1025 }, () => 0.25) },

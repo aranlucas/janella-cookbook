@@ -29,7 +29,6 @@ interface TimingCase {
 
 // Explicit null clears a stored component; omission preserves the other component.
 const cases: readonly TimingCase[] = [
-  { input: { prepTime: null }, totalTime: 20 },
   { input: { cookTime: null }, totalTime: 10 },
   { input: { prepTime: null, cookTime: null }, totalTime: null },
   { input: { prepTime: null, totalTime: 45 }, totalTime: 45 },

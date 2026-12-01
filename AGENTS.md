@@ -26,8 +26,8 @@ For general-purpose code, prefer a maintained, typed library already in dependen
 
 ## Tests
 
-- Before adding a test, identify the behavior, a credible mistake it should catch, and an independently justified expected result.
-- Prefer small, fast, reliable tests whose failures identify the broken behavior. Use integration/E2E tests for interactions isolated tests cannot establish.
-- Protect contracts rather than incidental structure; do not reproduce implementation logic in assertions or mocks.
-- Distinguish temporary development scaffolding from checks worth maintaining. Never delete or weaken a failing test just to make the suite pass.
+- Before adding a test, name the specific behavior, a credible mistake the test catches, and an independently justified expected result.
+- Prefer small, fast, reliable tests with failures that identify the broken behavior. Use integration or E2E tests for interactions isolated tests cannot establish.
+- Assert observable contracts. Avoid coupling checks to incidental structure or reproducing implementation logic in assertions or mocks.
+- Keep temporary development scaffolding separate from maintained checks. Never delete or weaken a failing test to make the suite pass.
 - Use Vitest for synchronous components; cover async Server Component behavior in Playwright.
