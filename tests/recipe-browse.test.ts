@@ -5,7 +5,6 @@ import { ExternalApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import * as embeddings from "@/lib/embeddings";
 import { browseRecipes } from "@/lib/recipe-browse";
-import { recipeCategorySchema } from "@/lib/validations";
 import { makeRecipe } from "./fixtures/recipe";
 
 afterEach(() => vi.restoreAllMocks());
@@ -42,10 +41,12 @@ describe("browsing a category", () => {
   test("a cuisine link matches the stored cuisine case-insensitively", async () => {
     const { embedding, findMany } = spyOnRecipeQueries(1);
 
-    await browseRecipes({ category: "italian", page: 1, sort: "recent" });
+    await browseRecipes({ category: "créole, american", page: 1, sort: "recent" });
 
     expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { cuisine: { equals: "italian", mode: "insensitive" } } }),
+      expect.objectContaining({
+        where: { cuisine: { equals: "créole, american", mode: "insensitive" } },
+      }),
     );
     expect(embedding).not.toHaveBeenCalled();
   });
@@ -53,7 +54,7 @@ describe("browsing a category", () => {
   test("sorting and pagination apply across the whole category", async () => {
     const { findMany } = spyOnRecipeQueries(25);
 
-    await browseRecipes({ category: "dessert", page: 2, sort: "title" });
+    await browseRecipes({ category: " DESSERT ", page: 2, sort: "title" });
 
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -65,27 +66,16 @@ describe("browsing a category", () => {
     );
   });
 
-  test("an invalid category returns no recipes without querying", async () => {
-    const { findMany } = spyOnRecipeQueries(0);
+  test.each([
+    { kind: "blank", category: "   " },
+    { kind: "overlong", category: "x".repeat(101) },
+  ])("a $kind category returns no recipes without querying", async ({ category }) => {
+    const { findMany, count } = spyOnRecipeQueries(0);
 
-    const result = await browseRecipes({ category: "x".repeat(101), page: 1, sort: "recent" });
+    const result = await browseRecipes({ category, page: 1, sort: "recent" });
 
     expect(result).toEqual({ recipes: [], total: 0 });
     expect(findMany).not.toHaveBeenCalled();
-  });
-});
-
-describe("recipeCategorySchema", () => {
-  test.each([
-    ["dessert", { course: "DESSERT" }],
-    [" DESSERT ", { course: "DESSERT" }],
-    ["créole", { cuisine: "créole" }],
-    ["italian, american", { cuisine: "italian, american" }],
-  ])("resolves %j", (category, expected) => {
-    expect(recipeCategorySchema.parse(category)).toEqual(expected);
-  });
-
-  test("rejects a blank category", () => {
-    expect(recipeCategorySchema.safeParse("   ").success).toBe(false);
+    expect(count).not.toHaveBeenCalled();
   });
 });

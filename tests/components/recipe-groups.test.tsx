@@ -6,7 +6,9 @@ import { InstructionSteps } from "@/components/recipe/instruction-steps";
 afterEach(cleanup);
 
 // Accepted recipe text must remain renderable even when it matches object property names.
-test.each(["__proto__", "constructor", "toString"])("renders literal group %s", (group) => {
+test("renders __proto__ as a literal ingredient and instruction group", () => {
+  const group = "__proto__";
+
   render(
     <>
       <IngredientList

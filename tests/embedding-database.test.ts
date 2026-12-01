@@ -164,9 +164,11 @@ describe.skipIf(process.env.RUN_EMBEDDING_DB_TESTS !== "1")("versioned embedding
   test("backfill is dry by default and resumes without re-embedding completed recipes", async () => {
     // This database is isolated; other suites do not create recipes while this test runs.
     const dry = await reindexRecipeEmbeddings(10000);
-    expect(dry.indexed).toBe(0);
+    expect(dry).toMatchObject({ dryRun: true, indexed: 0 });
+    expect(dry.candidates).toBeGreaterThan(0);
     expect(fetch).not.toHaveBeenCalled();
-    await reindexRecipeEmbeddings(10000, true);
+    const written = await reindexRecipeEmbeddings(10000, true);
+    expect(written.indexed).toBeGreaterThan(0);
     const calls = vi.mocked(fetch).mock.calls.length;
     expect(calls).toBeGreaterThan(0);
     await reindexRecipeEmbeddings(10000, true);

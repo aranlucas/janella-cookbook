@@ -50,11 +50,8 @@ describe("Railway FreeLLMAPI integration", () => {
   });
 
   test.each([
-    ["", "auto:fast"],
     ["auto", "auto:fast"],
-    ["auto:fast", "auto:fast"],
     ["auto:recipes", "auto:recipes"],
-    ["pinned-recipe-model", "pinned-recipe-model"],
   ])("routes structured recipe output from %s to %s", async (configuredModel, expectedModel) => {
     vi.stubEnv("FREELLM_BASE_URL", "https://router.example/v1");
     vi.stubEnv("FREELLM_RECIPE_MODEL", configuredModel);

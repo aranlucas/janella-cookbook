@@ -23,22 +23,6 @@ beforeEach(() => {
 afterEach(() => vi.resetAllMocks());
 
 describe("embedding backfill", () => {
-  test("dry run makes no provider calls or writes", async () => {
-    expect(await reindexRecipeEmbeddings(10)).toMatchObject({
-      candidates: 1,
-      indexed: 0,
-      dryRun: true,
-    });
-    expect(mocks.generate).not.toHaveBeenCalled();
-    expect(mocks.persist).not.toHaveBeenCalled();
-  });
-
-  test("writes generated vectors with the original recipe text guard", async () => {
-    expect(await reindexRecipeEmbeddings(10, true)).toMatchObject({ indexed: 1, stale: 0 });
-    expect(mocks.generate).toHaveBeenCalledWith("first recipe");
-    expect(mocks.persist).toHaveBeenCalledWith("one", [0.5], "first recipe");
-  });
-
   test("counts concurrent edits as skipped instead of indexed", async () => {
     mocks.persist.mockResolvedValue(0);
     expect(await reindexRecipeEmbeddings(10, true)).toMatchObject({ indexed: 0, stale: 1 });

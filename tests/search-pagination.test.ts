@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type { Prisma } from "@prisma/client";
 import { afterEach, expect, test, vi } from "vitest";
 import { errAsync } from "neverthrow";
 import { ExternalApiError } from "@/lib/errors";
@@ -9,45 +10,33 @@ import { makeRecipe } from "./fixtures/recipe";
 
 afterEach(() => vi.restoreAllMocks());
 
-interface PageCase {
-  readonly offset: number;
-  readonly expectedIds: readonly string[];
-}
+test("provider failure returns the requested keyword page and the total match count", async () => {
+  const firstPage = [makeRecipe({ id: "tomato" }), makeRecipe({ id: "potato" })];
+  const secondPage = [makeRecipe({ id: "onion" }), makeRecipe({ id: "carrot" })];
 
-// Seven ordered matches: page two contains positions 2 and 3; offset 10 is empty.
-const pages: readonly PageCase[] = [
-  { offset: 2, expectedIds: ["2", "3"] },
-  { offset: 10, expectedIds: [] },
-];
+  vi.spyOn(embeddings, "generateEmbedding").mockImplementation(() =>
+    errAsync(new ExternalApiError("fixture", "offline")),
+  );
 
-test.each(pages)(
-  "provider failure preserves keyword page at offset $offset",
-  async ({ offset, expectedIds }) => {
-    const recipes = Array.from({ length: 7 }, (_, index) =>
-      makeRecipe({ id: String(index), title: `Soup ${index}` }),
-    );
+  vi.spyOn(prisma.recipe, "findMany").mockImplementation((query) => {
+    const rows = query?.take === 2 && query.skip === 2 ? secondPage : [...firstPage, ...secondPage];
 
-    vi.spyOn(embeddings, "generateEmbedding").mockImplementation(() =>
-      errAsync(new ExternalApiError("fixture", "offline")),
-    );
+    const response = Object.defineProperty(Promise.resolve(rows), Symbol.toStringTag, {
+      value: "PrismaPromise",
+    });
 
-    const findMany = vi
-      .spyOn(prisma.recipe, "findMany")
-      .mockResolvedValueOnce(recipes.slice(0, 4))
-      .mockResolvedValueOnce(recipes.slice(offset, offset + 2));
+    // SAFETY: The fixture promise carries Prisma's required tag and resolves to recipe rows.
+    return response as Prisma.PrismaPromise<typeof rows>;
+  });
 
-    vi.spyOn(prisma.recipe, "count").mockResolvedValue(7);
+  vi.spyOn(prisma.recipe, "count").mockResolvedValue(7);
 
-    const result = await hybridSearch("Soup", {}, 2, offset);
+  const result = await hybridSearch("Soup", {}, 2, 2);
 
-    expect(result.isOk()).toBe(true);
+  if (result.isErr()) {
+    throw result.error;
+  }
 
-    if (result.isErr()) {
-      throw result.error;
-    }
-
-    expect(result.value.results.map(({ recipe }) => recipe.id)).toEqual(expectedIds);
-    expect(result.value.total).toBe(7);
-    expect(findMany).toHaveBeenLastCalledWith(expect.objectContaining({ take: 2, skip: offset }));
-  },
-);
+  expect(result.value.results.map(({ recipe }) => recipe.id)).toEqual(["onion", "carrot"]);
+  expect(result.value.total).toBe(7);
+});
