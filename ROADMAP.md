@@ -21,7 +21,6 @@
 
 ## Known bugs
 
-- Vercel builds have failed since 2026-12-01 because `DATABASE_URL` is missing from the build environment. Production still serves the 2026-10-29 build, so the BGE-M3 search change (#140) and everything after it is not live.
 - `/api/search` accepts `filters.tags` but ignores them.
 - Semantic search drops non-ASCII cuisine filters (for example "Créole") and compares cuisine case-sensitively.
 - Searching with `?q=` on `/recipes` cannot page past the first few pages of results.
