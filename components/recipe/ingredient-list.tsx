@@ -52,18 +52,18 @@ export function IngredientList({ ingredients, className }: IngredientListProps) 
               return (
                 <li
                   key={ingredient.id}
-                  className="flex items-start gap-3 border-be border-dashed border-foreground/15 py-2 last:border-be-0"
+                  className="flex items-start gap-3 border-be border-dashed border-foreground/15 last:border-be-0"
                 >
                   <Checkbox
                     id={ingredient.id}
                     checked={isChecked}
                     onCheckedChange={() => toggleIngredient(ingredient.id)}
-                    className="mbs-1"
+                    className="mbs-3"
                   />
                   <label
                     htmlFor={ingredient.id}
                     className={cn(
-                      "flex-1 cursor-pointer text-base leading-relaxed text-foreground transition-colors select-none",
+                      "min-h-11 min-w-0 flex-1 cursor-pointer py-2 text-base leading-relaxed wrap-anywhere text-foreground transition-colors select-none",
                       isChecked && "text-muted-foreground line-through decoration-accent/60",
                     )}
                   >
