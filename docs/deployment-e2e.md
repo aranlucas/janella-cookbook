@@ -10,4 +10,4 @@ Live checks cover browsing, search, navigation and intake form behavior. Tests t
 
 To test a deployment manually, run the **E2E Tests** workflow with `deployment_url` set to its Janella Cookbook Vercel URL. Leave that input empty to run the isolated suite. Locally, export the deployment URL as `PLAYWRIGHT_BASE_URL` and the credential as `VERCEL_AUTOMATION_BYPASS_SECRET`, then run `pnpm test:e2e:deployment`. Remove `playwright/.cache/deployment.json` afterward; never commit or upload it.
 
-`pnpm test:deployment-auth` runs the credential regression tests against a local HTTP server. It needs no real secret or deployment and runs in the ordinary E2E CI job.
+`tests/deployment-auth.test.mjs` covers the credential handling against a local HTTP server and runs with `pnpm test`.

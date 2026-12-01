@@ -23,14 +23,11 @@
     "db:studio": "prisma studio",
     "db:generate": "prisma generate",
     "test:e2e": "playwright test",
-    "test:deployment-auth": "vitest run tests/deployment-auth.test.mjs",
     "test:e2e:deployment": "playwright test --config playwright.deployment.config.ts",
     "test:e2e:headed": "playwright test --headed",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "test:search-projection": "vitest run tests/recipe-search-projection.test.ts",
-    "test:mcp": "vitest run tests/recipe-mcp.test.ts",
     "embeddings:reindex": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import jiti/register scripts/reindex-embeddings.ts"
   },
   "dependencies": {

@@ -50,9 +50,6 @@ jobs:
           cache: true
           require-lockfile: true
 
-      - name: Test deployment authentication
-        run: pnpm test:deployment-auth
-
       - name: Initialize isolated test database
         run: pnpm run db:push
 
