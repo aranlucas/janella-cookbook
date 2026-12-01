@@ -96,7 +96,7 @@ type RecipeUpdateInput = Readonly<
 >;
 
 function revalidateRecipes(slug?: string) {
-  for (const path of ["/", "/recipes", "/favorites", "/categories", "/dashboard", "/search"]) {
+  for (const path of ["/", "/recipes", "/favorites", "/categories", "/search"]) {
     revalidatePath(path);
   }
 

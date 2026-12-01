@@ -78,7 +78,7 @@ interface AppLayoutProps {
   /** Optional navigation component (e.g., sidebar) */
   readonly navigation?: React.ReactNode;
   /** The type of content being displayed */
-  readonly contentType?: "default" | "form" | "table" | "dashboard" | "cards" | "wizard";
+  readonly contentType?: "default" | "form" | "table" | "cards" | "wizard";
 }
 
 /**
