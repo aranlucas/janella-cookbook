@@ -1,6 +1,6 @@
 # Recipe workflow constraints
 
-The product journey is **bring in a recipe → check it → save it → find it → cook it**. Keep collection and cooking usable without an AI or grocery connection. Dashboard and static pages are secondary navigation.
+The product journey is **bring in a recipe → check it → save it → find it → cook it**. Keep collection and cooking usable without an AI or grocery connection. Static pages are secondary navigation.
 
 These are design requirements and acceptance criteria, not a record of completed verification. The source of truth for implementation is `components/forms/recipe-intake.tsx`, `components/forms/manual-recipe-form.tsx`, `lib/imports/actions.ts` and `lib/actions.ts`. Product priorities beyond intake are in the [roadmap](../../ROADMAP.md).
 
