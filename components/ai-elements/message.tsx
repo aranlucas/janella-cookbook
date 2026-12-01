@@ -195,18 +195,22 @@ export const MessageBranchContent = ({ children, ...props }: HTMLAttributes<HTML
     }
   }, [childrenArray, branches, setBranches]);
 
-  return childrenArray.map((branch, index) => (
-    <div
-      className={cn(
-        "grid gap-2 overflow-hidden [&>div]:pbe-0",
-        index === currentBranch ? "block" : "hidden",
-      )}
-      key={branch.key}
-      {...props}
-    >
-      {branch}
-    </div>
-  ));
+  return (
+    <>
+      {childrenArray.map((branch, index) => (
+        <div
+          className={cn(
+            "grid gap-2 overflow-hidden [&>div]:pbe-0",
+            index === currentBranch ? "block" : "hidden",
+          )}
+          key={branch.key}
+          {...props}
+        >
+          {branch}
+        </div>
+      ))}
+    </>
+  );
 };
 
 export type MessageBranchSelectorProps = ComponentProps<typeof ButtonGroup>;

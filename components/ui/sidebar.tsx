@@ -541,7 +541,7 @@ function SidebarMenuButton({
   const tooltipProps = tooltipText.success
     ? { children: tooltipText.data }
     : (() => {
-        const tooltipObject = z.object({}).passthrough().parse(tooltip);
+        const tooltipObject = z.looseObject({}).parse(tooltip);
 
         // SAFETY: The prop type is string or TooltipContent props; parsing a non-string object leaves the props branch.
         return tooltipObject as React.ComponentProps<typeof TooltipContent>;

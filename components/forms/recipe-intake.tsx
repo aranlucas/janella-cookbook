@@ -41,8 +41,114 @@ function rememberRecipePreview(value: Readonly<ImportPreview>) {
   }
 }
 
+interface RecipeProgressProps {
+  readonly review: boolean;
+}
+
+function RecipeProgress({ review }: RecipeProgressProps) {
+  return (
+    <ol aria-label="Recipe progress" className="flex gap-6 border-be border-border pbe-4 text-sm">
+      <li
+        aria-current={!review ? "step" : undefined}
+        className={!review ? "font-semibold text-primary" : "text-muted-foreground"}
+      >
+        1. Choose source
+      </li>
+      <li
+        aria-current={review ? "step" : undefined}
+        className={review ? "font-semibold text-primary" : "text-muted-foreground"}
+      >
+        2. Review recipe
+      </li>
+      <li className="text-muted-foreground">3. Save & cook</li>
+    </ol>
+  );
+}
+
+interface PhotoSourceProps {
+  readonly file: File | null;
+  readonly photoUrl: string;
+  readonly pending: boolean;
+  readonly selectPhoto: (file?: File) => void;
+  readonly removePhoto: () => void;
+}
+
+function PhotoSource({ file, photoUrl, pending, selectPhoto, removePhoto }: PhotoSourceProps) {
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={(event) => {
+          event.preventDefault();
+
+          if (!pending) {
+            selectPhoto(event.dataTransfer.files[0]);
+          }
+        }}
+        className="rounded-xl border-2 border-dashed border-border bg-background/60 px-5 py-8 text-center"
+      >
+        <ImagePlus className="mx-auto mbe-3 size-8 text-primary" />
+        <p className="font-display text-2xl font-semibold">
+          Bring a written recipe into your cookbook
+        </p>
+        <p className="mx-auto mbs-2 max-w-md text-sm text-muted-foreground">
+          Drop a recipe card, cookbook page or screenshot here. JPEG, PNG or WebP, up to 4 MB.
+          Photos of dishes alone cannot be transcribed.
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          className="mbs-4"
+          onClick={() => fileInput.current?.click()}
+        >
+          Choose photo
+        </Button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          aria-label="Recipe photo"
+          className="sr-only"
+          onChange={(event) => selectPhoto(event.target.files?.[0])}
+        />
+      </div>
+      {file && (
+        <div className="flex items-center gap-4">
+          {photoUrl && (
+            <Image
+              src={photoUrl}
+              alt="Selected recipe source"
+              width={96}
+              height={112}
+              unoptimized
+              className="h-28 w-24 rounded-lg object-contain"
+            />
+          )}
+          <div className="min-w-0">
+            <p className="truncate text-sm">{file.name}</p>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                removePhoto();
+
+                if (fileInput.current) {
+                  fileInput.current.value = "";
+                }
+              }}
+            >
+              Remove photo
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function RecipeIntake({ initialLink }: RecipeIntakeProps) {
-  const router = useRouter();
   const [source, setSource] = useState<Source>("link");
   const [link, setLink] = useState(initialLink ?? "");
   const [text, setText] = useState("");
@@ -52,11 +158,14 @@ export function RecipeIntake({ initialLink }: RecipeIntakeProps) {
   const [review, setReview] = useState(false);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
-  const heading = useRef<HTMLHeadingElement>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    let cancelled = false;
     queueMicrotask(() => {
+      if (cancelled) {
+        return;
+      }
+
       try {
         setLink(initialLink ?? localStorage.getItem("recipe-intake-link") ?? "");
         setText(localStorage.getItem("recipe-intake-text") ?? "");
@@ -65,6 +174,10 @@ export function RecipeIntake({ initialLink }: RecipeIntakeProps) {
         if (saved && !initialLink) {
           void restoreRecipePreview(jsonValueSchema.parse(JSON.parse(saved)))
             .then((result) => {
+              if (cancelled) {
+                return result;
+              }
+
               if (!result.success) {
                 setError(result.error);
 
@@ -76,30 +189,38 @@ export function RecipeIntake({ initialLink }: RecipeIntakeProps) {
 
               return result;
             })
-            .catch(() => setError("Could not restore your draft. Reload to retry."));
+            .catch(() => {
+              if (!cancelled) {
+                setError("Could not restore your draft. Reload to retry.");
+              }
+            });
         }
       } catch {
         /* Inputs remain usable without storage. */
       }
     });
+
+    return () => {
+      cancelled = true;
+    };
   }, [initialLink]);
   useEffect(() => {
-    if (!file) {
-      queueMicrotask(() => setPhotoUrl(""));
+    let cancelled = false;
+    const url = file ? URL.createObjectURL(file) : "";
+    queueMicrotask(() => {
+      if (!cancelled) {
+        setPhotoUrl(url);
+      }
+    });
 
-      return () => {};
-    }
+    return () => {
+      cancelled = true;
 
-    const url = URL.createObjectURL(file);
-    queueMicrotask(() => setPhotoUrl(url));
-
-    return () => URL.revokeObjectURL(url);
+      if (url) {
+        URL.revokeObjectURL(url);
+      }
+    };
   }, [file]);
-  useEffect(() => {
-    if (review) {
-      heading.current?.focus();
-    }
-  }, [review]);
 
   function remember(kind: "link" | "text", value: string) {
     if (kind === "link") {
@@ -188,21 +309,7 @@ export function RecipeIntake({ initialLink }: RecipeIntakeProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      <ol aria-label="Recipe progress" className="flex gap-6 border-be border-border pbe-4 text-sm">
-        <li
-          aria-current={!review ? "step" : undefined}
-          className={!review ? "font-semibold text-primary" : "text-muted-foreground"}
-        >
-          1. Choose source
-        </li>
-        <li
-          aria-current={review ? "step" : undefined}
-          className={review ? "font-semibold text-primary" : "text-muted-foreground"}
-        >
-          2. Review recipe
-        </li>
-        <li className="text-muted-foreground">3. Save & cook</li>
-      </ol>
+      <RecipeProgress review={review} />
       <div hidden={review} className="flex flex-col gap-5">
         <div aria-label="Recipe source" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {sources.map(({ id, label, detail, icon: Icon }) => (
@@ -280,74 +387,13 @@ export function RecipeIntake({ initialLink }: RecipeIntakeProps) {
                 </div>
               )}
               {source === "photo" && (
-                <div className="flex flex-col gap-4">
-                  <div
-                    onDragOver={(event) => event.preventDefault()}
-                    onDrop={(event) => {
-                      event.preventDefault();
-
-                      if (!pending) {
-                        selectPhoto(event.dataTransfer.files[0]);
-                      }
-                    }}
-                    className="rounded-xl border-2 border-dashed border-border bg-background/60 px-5 py-8 text-center"
-                  >
-                    <ImagePlus className="mx-auto mbe-3 size-8 text-primary" />
-                    <p className="font-display text-2xl font-semibold">
-                      Bring a written recipe into your cookbook
-                    </p>
-                    <p className="mx-auto mbs-2 max-w-md text-sm text-muted-foreground">
-                      Drop a recipe card, cookbook page or screenshot here. JPEG, PNG or WebP, up to
-                      4 MB. Photos of dishes alone cannot be transcribed.
-                    </p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="mbs-4"
-                      onClick={() => fileInput.current?.click()}
-                    >
-                      Choose photo
-                    </Button>
-                    <input
-                      ref={fileInput}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      aria-label="Recipe photo"
-                      className="sr-only"
-                      onChange={(event) => selectPhoto(event.target.files?.[0])}
-                    />
-                  </div>
-                  {file && (
-                    <div className="flex items-center gap-4">
-                      {photoUrl && (
-                        <Image
-                          src={photoUrl}
-                          alt="Selected recipe source"
-                          width={96}
-                          height={112}
-                          unoptimized
-                          className="h-28 w-24 rounded-lg object-contain"
-                        />
-                      )}
-                      <div className="min-w-0">
-                        <p className="truncate text-sm">{file.name}</p>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() => {
-                            setFile(null);
-
-                            if (fileInput.current) {
-                              fileInput.current.value = "";
-                            }
-                          }}
-                        >
-                          Remove photo
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
+                <PhotoSource
+                  file={file}
+                  photoUrl={photoUrl}
+                  pending={pending}
+                  selectPhoto={selectPhoto}
+                  removePhoto={() => setFile(null)}
+                />
               )}
               {error && (
                 <p role="alert" className="text-sm text-destructive">
@@ -377,63 +423,81 @@ export function RecipeIntake({ initialLink }: RecipeIntakeProps) {
         )}
       </div>
       {preview && review && (
-        <div hidden={!review} className="flex flex-col gap-5">
-          <Button variant="ghost" onClick={() => setReview(false)}>
-            <ArrowLeft className="size-4" /> Back to source
-          </Button>
-          <div>
-            <h2 ref={heading} tabIndex={-1} className="font-serif text-2xl">
-              {preview.existing ? "Review your re-import" : "Make it yours"}
-            </h2>
-            <p className="mbs-2 text-sm text-muted-foreground">
-              {preview.existing
-                ? "Check the freshly imported quantities and steps. Saving will update your existing recipe."
-                : "Check quantities and steps before saving. Nothing has been saved yet."}
-            </p>
-            {preview.existing && (
-              <Link
-                href={`/recipe/${preview.existing.slug}`}
-                className="mbs-2 inline-block text-sm underline"
-              >
-                Open saved recipe
-              </Link>
-            )}
-          </div>
-          <div className={photoUrl ? "grid items-start gap-6 lg:intake-grid" : ""}>
-            {photoUrl && (
-              <aside className="rounded-xl border border-border bg-card p-4">
-                <details open>
-                  <summary className="mbe-3 cursor-pointer font-medium">Original recipe</summary>
-                  <Image
-                    src={photoUrl}
-                    alt="Original recipe for comparison"
-                    width={800}
-                    height={600}
-                    unoptimized
-                    className="w-full rounded-lg"
-                  />
-                </details>
-              </aside>
-            )}
-            <ManualRecipeForm
-              key={preview.id}
-              draftKey={`import:${preview.id}`}
-              draft={preview.draft}
-              onSuccess={(recipe) => {
-                try {
-                  localStorage.removeItem("recipe-intake-preview");
-                } catch {
-                  /* optional */
-                }
-
-                router.push(`/recipe/${recipe.slug}`);
-                router.refresh();
-              }}
-              initialData={preview.existing ?? undefined}
-            />
-          </div>
-        </div>
+        <RecipeReview preview={preview} photoUrl={photoUrl} onBack={() => setReview(false)} />
       )}
+    </div>
+  );
+}
+
+interface RecipeReviewProps {
+  readonly preview: ImportPreview;
+  readonly photoUrl: string;
+  readonly onBack: () => void;
+}
+
+function RecipeReview({ preview, photoUrl, onBack }: RecipeReviewProps) {
+  const router = useRouter();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+
+  return (
+    <div className="flex flex-col gap-5">
+      <Button variant="ghost" onClick={onBack}>
+        <ArrowLeft className="size-4" /> Back to source
+      </Button>
+      <div>
+        <h2 ref={heading} tabIndex={-1} className="font-serif text-2xl">
+          {preview.existing ? "Review your re-import" : "Make it yours"}
+        </h2>
+        <p className="mbs-2 text-sm text-muted-foreground">
+          {preview.existing
+            ? "Check the freshly imported quantities and steps. Saving will update your existing recipe."
+            : "Check quantities and steps before saving. Nothing has been saved yet."}
+        </p>
+        {preview.existing && (
+          <Link
+            href={`/recipe/${preview.existing.slug}`}
+            className="mbs-2 inline-block text-sm underline"
+          >
+            Open saved recipe
+          </Link>
+        )}
+      </div>
+      <div className={photoUrl ? "grid items-start gap-6 lg:intake-grid" : ""}>
+        {photoUrl && (
+          <aside className="rounded-xl border border-border bg-card p-4">
+            <details open>
+              <summary className="mbe-3 cursor-pointer font-medium">Original recipe</summary>
+              <Image
+                src={photoUrl}
+                alt="Original recipe for comparison"
+                width={800}
+                height={600}
+                unoptimized
+                className="w-full rounded-lg"
+              />
+            </details>
+          </aside>
+        )}
+        <ManualRecipeForm
+          key={preview.id}
+          draftKey={`import:${preview.id}`}
+          draft={preview.draft}
+          onSuccess={(recipe) => {
+            try {
+              localStorage.removeItem("recipe-intake-preview");
+            } catch {
+              /* optional */
+            }
+
+            router.push(`/recipe/${recipe.slug}`);
+            router.refresh();
+          }}
+          initialData={preview.existing ?? undefined}
+        />
+      </div>
     </div>
   );
 }

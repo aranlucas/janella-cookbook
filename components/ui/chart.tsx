@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
-import * as RechartsPrimitive from "recharts";
+import dynamic from "next/dynamic";
 import type {
+  ResponsiveContainer as RechartsContainer,
   DefaultLegendContentProps,
   LegendPayload,
   TooltipContentProps,
@@ -14,6 +15,10 @@ import { z } from "zod";
 import { jsonValueSchema, readJsonObject, readJsonString } from "@/lib/json";
 import { cn } from "@/lib/utils";
 import type { JsonValue } from "@/types/json";
+
+const ResponsiveContainer = dynamic(() =>
+  import("recharts").then((module) => module.ResponsiveContainer),
+);
 
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: "", dark: ".dark" } as const;
@@ -33,7 +38,7 @@ export type ChartConfig = Record<
 
 type ChartContainerProps = React.ComponentProps<"div"> & {
   readonly config: ChartConfig;
-  readonly children: React.ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>["children"];
+  readonly children: React.ComponentProps<typeof RechartsContainer>["children"];
 };
 
 type ChartStyleProps = { readonly id: string; readonly config: ChartConfig };
@@ -60,11 +65,7 @@ type ChartLegendContentProps = React.ComponentProps<"div"> & {
   readonly payload?: ReadonlyArray<LegendPayload>;
 } & DefaultLegendContentProps;
 
-interface ChartContextProps {
-  readonly config: ChartConfig;
-}
-
-const ChartContext = React.createContext<ChartContextProps | null>(null);
+const ChartContext = React.createContext<ChartConfig | null>(null);
 
 function useChart() {
   const context = React.useContext(ChartContext);
@@ -81,7 +82,7 @@ function ChartContainer({ id, className, children, config, ...props }: ChartCont
   const chartId = `chart-${id ?? uniqueId.replaceAll(":", "")}`;
 
   return (
-    <ChartContext.Provider value={{ config }}>
+    <ChartContext.Provider value={config}>
       <div
         data-slot="chart"
         data-chart={chartId}
@@ -92,7 +93,7 @@ function ChartContainer({ id, className, children, config, ...props }: ChartCont
         {...props}
       >
         <ChartStyle id={chartId} config={config} />
-        <RechartsPrimitive.ResponsiveContainer>{children}</RechartsPrimitive.ResponsiveContainer>
+        <ResponsiveContainer>{children}</ResponsiveContainer>
       </div>
     </ChartContext.Provider>
   );
@@ -128,7 +129,55 @@ ${colorConfig
   );
 };
 
-const ChartTooltip = RechartsPrimitive.Tooltip;
+const LazyTooltip = dynamic(() => import("recharts").then((module) => module.Tooltip));
+
+type TooltipLabelProps = Pick<
+  ChartTooltipContentProps,
+  "hideLabel" | "label" | "labelClassName" | "labelFormatter" | "labelKey" | "payload"
+> & { readonly config: ChartConfig };
+
+function ChartTooltip(props: React.ComponentProps<typeof LazyTooltip>) {
+  return <LazyTooltip {...props} />;
+}
+
+function TooltipLabel({
+  config,
+  hideLabel,
+  label,
+  labelClassName,
+  labelFormatter,
+  labelKey,
+  payload,
+}: TooltipLabelProps) {
+  if (hideLabel || !payload?.length) {
+    return null;
+  }
+
+  const [item] = payload;
+  const key = String(labelKey ?? item?.dataKey ?? item?.name ?? "value");
+  const parsedPayload = parseChartPayload(item);
+
+  const itemConfig = parsedPayload ? getPayloadConfigFromPayload(config, parsedPayload, key) : null;
+
+  const parsedLabel = z.string().safeParse(label);
+
+  const value =
+    !labelKey && parsedLabel.success
+      ? (config[parsedLabel.data]?.label ?? parsedLabel.data)
+      : itemConfig?.label;
+
+  if (labelFormatter) {
+    return (
+      <div className={cn("font-medium", labelClassName)}>{labelFormatter(value, payload)}</div>
+    );
+  }
+
+  if (!value) {
+    return null;
+  }
+
+  return <div className={cn("font-medium", labelClassName)}>{value}</div>;
+}
 
 function ChartTooltipContent({
   active,
@@ -145,44 +194,17 @@ function ChartTooltipContent({
   payload,
   label,
 }: ChartTooltipContentProps) {
-  const { config } = useChart();
-
-  const tooltipLabel = React.useMemo(() => {
-    if (hideLabel || !payload?.length) {
-      return null;
-    }
-
-    const [item] = payload;
-    const key = String(labelKey ?? item?.dataKey ?? item?.name ?? "value");
-    const parsedPayload = parseChartPayload(item);
-
-    const itemConfig = parsedPayload
-      ? getPayloadConfigFromPayload(config, parsedPayload, key)
-      : null;
-
-    const parsedLabel = z.string().safeParse(label);
-
-    const value =
-      !labelKey && parsedLabel.success
-        ? (config[parsedLabel.data]?.label ?? parsedLabel.data)
-        : itemConfig?.label;
-
-    if (labelFormatter) {
-      return (
-        <div className={cn("font-medium", labelClassName)}>{labelFormatter(value, payload)}</div>
-      );
-    }
-
-    if (!value) {
-      return null;
-    }
-
-    return <div className={cn("font-medium", labelClassName)}>{value}</div>;
-  }, [config, hideLabel, label, labelClassName, labelFormatter, labelKey, payload]);
+  const config = useChart();
 
   if (!active || !payload?.length) {
     return null;
   }
+
+  const tooltipLabel = (
+    <TooltipLabel
+      {...{ config, hideLabel, label, labelClassName, labelFormatter, labelKey, payload }}
+    />
+  );
 
   const nestLabel = payload.length === 1 && indicator !== "dot";
 
@@ -276,7 +298,11 @@ function ChartTooltipContent({
   );
 }
 
-const ChartLegend = RechartsPrimitive.Legend;
+const LazyLegend = dynamic(() => import("recharts").then((module) => module.Legend));
+
+function ChartLegend(props: React.ComponentProps<typeof LazyLegend>) {
+  return <LazyLegend {...props} />;
+}
 
 function ChartLegendContent({
   className,
@@ -285,7 +311,7 @@ function ChartLegendContent({
   payload,
   verticalAlign,
 }: ChartLegendContentProps) {
-  const { config } = useChart();
+  const config = useChart();
 
   if (!payload?.length) {
     return null;

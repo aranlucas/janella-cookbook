@@ -24,7 +24,9 @@ export interface TextInputContext {
 
 export interface PromptInputControllerProps {
   readonly textInput: TextInputContext;
-  readonly attachments: AttachmentsContext;
+  readonly attachments: Omit<AttachmentsContext, "add"> & {
+    readonly add: (files: readonly File[] | FileList, limit?: number) => number;
+  };
   readonly registerFileInput: (ref: RefObject<HTMLInputElement | null>, open: () => void) => void;
 }
 

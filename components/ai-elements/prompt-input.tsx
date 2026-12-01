@@ -70,6 +70,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -82,6 +83,11 @@ import {
 const convertBlobUrlToDataUrl = async (url: string): Promise<string | null> => {
   try {
     const response = await fetch(url);
+
+    if (!response.ok) {
+      return null;
+    }
+
     const blob = await response.blob();
 
     // FileReader uses callback-based API, wrapping in Promise is necessary
@@ -101,6 +107,63 @@ const convertBlobUrlToDataUrl = async (url: string): Promise<string | null> => {
   }
 };
 
+interface AttachmentEntry {
+  readonly file: PromptInputFile;
+  readonly release: () => void;
+}
+
+function useAttachmentFiles() {
+  const [files, setFiles] = useState<PromptInputFile[]>([]);
+  const entries = useRef(new Map<string, AttachmentEntry>());
+
+  const add = useCallback((incoming: readonly File[] | FileList, limit?: number) => {
+    const available =
+      limit === undefined ? incoming.length : Math.max(0, limit - entries.current.size);
+
+    const accepted = Array.from(incoming).slice(0, available);
+
+    for (const file of accepted) {
+      const id = nanoid();
+      const url = URL.createObjectURL(file);
+      entries.current.set(id, {
+        file: { id, url, type: "file", filename: file.name, mediaType: file.type },
+        release: () => URL.revokeObjectURL(url),
+      });
+    }
+
+    if (accepted.length) {
+      setFiles(Array.from(entries.current.values(), (entry) => entry.file));
+    }
+
+    return accepted.length;
+  }, []);
+
+  const remove = useCallback((id: string) => {
+    entries.current.get(id)?.release();
+
+    if (entries.current.delete(id)) {
+      setFiles(Array.from(entries.current.values(), (entry) => entry.file));
+    }
+  }, []);
+
+  const releaseAll = useCallback(() => {
+    for (const entry of entries.current.values()) {
+      entry.release();
+    }
+
+    entries.current.clear();
+  }, []);
+
+  useEffect(() => releaseAll, [releaseAll]);
+
+  const clear = useCallback(() => {
+    releaseAll();
+    setFiles([]);
+  }, [releaseAll]);
+
+  return { files, add, remove, clear };
+}
+
 export type PromptInputProviderProps = PropsWithChildren<{
   readonly initialInput?: string;
 }>;
@@ -118,77 +181,15 @@ export const PromptInputProvider = ({
   const clearInput = useCallback(() => setTextInput(""), []);
 
   // ----- attachments state (global when wrapped)
-  const [attachmentFiles, setAttachmentFiles] = useState<PromptInputFile[]>([]);
+  const { files: attachmentFiles, add, remove, clear } = useAttachmentFiles();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const openRef = useRef<() => void>(() => {});
-
-  const add = useCallback((files: readonly File[] | FileList) => {
-    const incoming = [...files];
-
-    if (incoming.length === 0) {
-      return;
-    }
-
-    setAttachmentFiles((prev) => [
-      ...prev,
-      ...incoming.map((file) => ({
-        filename: file.name,
-        id: nanoid(),
-        mediaType: file.type,
-        type: "file" as const,
-        url: URL.createObjectURL(file),
-      })),
-    ]);
-  }, []);
-
-  const remove = useCallback((id: string) => {
-    setAttachmentFiles((prev) => {
-      const found = prev.find((f) => f.id === id);
-
-      if (found?.url) {
-        URL.revokeObjectURL(found.url);
-      }
-
-      return prev.filter((f) => f.id !== id);
-    });
-  }, []);
-
-  const clear = useCallback(() => {
-    setAttachmentFiles((prev) => {
-      for (const f of prev) {
-        if (f.url) {
-          URL.revokeObjectURL(f.url);
-        }
-      }
-
-      return [];
-    });
-  }, []);
-
-  // Keep a ref to attachments for cleanup on unmount (avoids stale closure)
-  const attachmentsRef = useRef(attachmentFiles);
-
-  useEffect(() => {
-    attachmentsRef.current = attachmentFiles;
-  }, [attachmentFiles]);
-
-  // Cleanup blob URLs on unmount to prevent memory leaks
-  useEffect(
-    () => () => {
-      for (const f of attachmentsRef.current) {
-        if (f.url) {
-          URL.revokeObjectURL(f.url);
-        }
-      }
-    },
-    [],
-  );
 
   const openFileDialog = useCallback(() => {
     openRef.current?.();
   }, []);
 
-  const attachments = useMemo<AttachmentsContext>(
+  const attachments = useMemo<PromptInputControllerProps["attachments"]>(
     () => ({
       add,
       clear,
@@ -296,6 +297,53 @@ export type PromptInputProps = Omit<HTMLAttributes<HTMLFormElement>, "onSubmit" 
   ) => void | Promise<void>;
 };
 
+function useAttachmentDrop(
+  formRef: RefObject<HTMLFormElement | null>,
+  globalDrop: boolean | undefined,
+  add: AttachmentsContext["add"],
+) {
+  const onFiles = useEffectEvent(add);
+  useEffect(() => {
+    const target: EventTarget | null = globalDrop ? document : formRef.current;
+
+    if (!target) {
+      return () => {};
+    }
+
+    const onDragOver = (e: Event) => {
+      if (!(e instanceof DragEvent)) {
+        return;
+      }
+
+      if (e.dataTransfer?.types?.includes("Files")) {
+        e.preventDefault();
+      }
+    };
+
+    const onDrop = (e: Event) => {
+      if (!(e instanceof DragEvent)) {
+        return;
+      }
+
+      if (e.dataTransfer?.types?.includes("Files")) {
+        e.preventDefault();
+      }
+
+      if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
+        onFiles(e.dataTransfer.files);
+      }
+    };
+
+    target.addEventListener("dragover", onDragOver);
+    target.addEventListener("drop", onDrop);
+
+    return () => {
+      target.removeEventListener("dragover", onDragOver);
+      target.removeEventListener("drop", onDrop);
+    };
+  }, [globalDrop, formRef]);
+}
+
 export const PromptInput = ({
   className,
   accept,
@@ -318,20 +366,19 @@ export const PromptInput = ({
   const formRef = useRef<HTMLFormElement | null>(null);
 
   // ----- Local attachments (only used when no provider)
-  const [items, setItems] = useState<PromptInputFile[]>([]);
-  const files = usingProvider ? controller.attachments.files : items;
+  const local = useAttachmentFiles();
+
+  const {
+    files,
+    add: addFiles,
+    remove,
+    clear: clearAttachments,
+  } = controller?.attachments ?? local;
 
   // ----- Local referenced sources (always local to PromptInput)
   const [referencedSources, setReferencedSources] = useState<ReferencedSourcesContext["sources"]>(
     [],
   );
-
-  // Keep a ref to files for cleanup on unmount (avoids stale closure)
-  const filesRef = useRef(files);
-
-  useEffect(() => {
-    filesRef.current = files;
-  }, [files]);
 
   const openFileDialogLocal = useCallback(() => {
     inputRef.current?.click();
@@ -362,7 +409,7 @@ export const PromptInput = ({
     [accept],
   );
 
-  const addLocal = useCallback(
+  const add = useCallback(
     (fileList: readonly File[] | FileList) => {
       const incoming = [...fileList];
       const accepted = incoming.filter((f) => matchesAccept(f));
@@ -388,117 +435,14 @@ export const PromptInput = ({
         return;
       }
 
-      setItems((prev) => {
-        const capacity = maxFiles === undefined ? undefined : Math.max(0, maxFiles - prev.length);
-
-        const capped = capacity === undefined ? sized : sized.slice(0, capacity);
-
-        if (capacity !== undefined && sized.length > capacity) {
-          onError?.({
-            code: "max_files",
-            message: "Too many files. Some were not added.",
-          });
-        }
-
-        const next: PromptInputFile[] = [];
-
-        for (const file of capped) {
-          next.push({
-            filename: file.name,
-            id: nanoid(),
-            mediaType: file.type,
-            type: "file",
-            url: URL.createObjectURL(file),
-          });
-        }
-
-        return [...prev, ...next];
-      });
-    },
-    [matchesAccept, maxFiles, maxFileSize, onError],
-  );
-
-  const removeLocal = useCallback(
-    (id: string) =>
-      setItems((prev) => {
-        const found = prev.find((file) => file.id === id);
-
-        if (found?.url) {
-          URL.revokeObjectURL(found.url);
-        }
-
-        return prev.filter((file) => file.id !== id);
-      }),
-    [],
-  );
-
-  // Wrapper that validates files before calling provider's add
-  const addWithProviderValidation = useCallback(
-    (fileList: readonly File[] | FileList) => {
-      const incoming = [...fileList];
-      const accepted = incoming.filter((f) => matchesAccept(f));
-
-      if (incoming.length && accepted.length === 0) {
-        onError?.({
-          code: "accept",
-          message: "No files match the accepted types.",
-        });
-
-        return;
-      }
-
-      const withinSize = (f: File) => (maxFileSize ? f.size <= maxFileSize : true);
-      const sized = accepted.filter(withinSize);
-
-      if (accepted.length > 0 && sized.length === 0) {
-        onError?.({
-          code: "max_file_size",
-          message: "All files exceed the maximum size.",
-        });
-
-        return;
-      }
-
-      const currentCount = files.length;
-
-      const capacity = maxFiles === undefined ? undefined : Math.max(0, maxFiles - currentCount);
-
-      const capped = capacity === undefined ? sized : sized.slice(0, capacity);
-
-      if (capacity !== undefined && sized.length > capacity) {
-        onError?.({
-          code: "max_files",
-          message: "Too many files. Some were not added.",
-        });
-      }
-
-      if (capped.length > 0) {
-        controller?.attachments.add(capped);
+      if (addFiles(sized, maxFiles) < sized.length) {
+        onError?.({ code: "max_files", message: "Too many files. Some were not added." });
       }
     },
-    [matchesAccept, maxFileSize, maxFiles, onError, files.length, controller],
-  );
-
-  const clearAttachments = useCallback(
-    () =>
-      usingProvider
-        ? controller?.attachments.clear()
-        : setItems((prev) => {
-            for (const file of prev) {
-              if (file.url) {
-                URL.revokeObjectURL(file.url);
-              }
-            }
-
-            return [];
-          }),
-    [usingProvider, controller],
+    [matchesAccept, maxFileSize, maxFiles, onError, addFiles],
   );
 
   const clearReferencedSources = useCallback(() => setReferencedSources([]), []);
-
-  const add = usingProvider ? addWithProviderValidation : addLocal;
-  const remove = usingProvider ? controller.attachments.remove : removeLocal;
 
   const openFileDialog = usingProvider
     ? controller.attachments.openFileDialog
@@ -526,87 +470,7 @@ export const PromptInput = ({
     }
   }, [files, syncHiddenInput]);
 
-  // Attach drop handlers on nearest form and document (opt-in)
-  useEffect(() => {
-    const form = formRef.current;
-
-    if (!form) {
-      return () => {};
-    }
-
-    if (globalDrop) {
-      // when global drop is on, let the document-level handler own drops
-      return () => {};
-    }
-
-    const onDragOver = (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes("Files")) {
-        e.preventDefault();
-      }
-    };
-
-    const onDrop = (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes("Files")) {
-        e.preventDefault();
-      }
-
-      if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
-        add(e.dataTransfer.files);
-      }
-    };
-
-    form.addEventListener("dragover", onDragOver);
-    form.addEventListener("drop", onDrop);
-
-    return () => {
-      form.removeEventListener("dragover", onDragOver);
-      form.removeEventListener("drop", onDrop);
-    };
-  }, [add, globalDrop]);
-
-  useEffect(() => {
-    if (!globalDrop) {
-      return () => {};
-    }
-
-    const onDragOver = (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes("Files")) {
-        e.preventDefault();
-      }
-    };
-
-    const onDrop = (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes("Files")) {
-        e.preventDefault();
-      }
-
-      if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
-        add(e.dataTransfer.files);
-      }
-    };
-
-    document.addEventListener("dragover", onDragOver);
-    document.addEventListener("drop", onDrop);
-
-    return () => {
-      document.removeEventListener("dragover", onDragOver);
-      document.removeEventListener("drop", onDrop);
-    };
-  }, [add, globalDrop]);
-
-  useEffect(
-    () => () => {
-      if (!usingProvider) {
-        for (const f of filesRef.current) {
-          if (f.url) {
-            URL.revokeObjectURL(f.url);
-          }
-        }
-      }
-    },
-
-    [usingProvider],
-  );
+  useAttachmentDrop(formRef, globalDrop, add);
 
   const handleChange: ChangeEventHandler<HTMLInputElement> = useCallback(
     (event) => {
@@ -625,7 +489,7 @@ export const PromptInput = ({
       add,
       clear: clearAttachments,
       fileInputRef: inputRef,
-      files: files.map((item) => ({ ...item, id: item.id })),
+      files,
       openFileDialog,
       remove,
     }),
@@ -641,7 +505,8 @@ export const PromptInput = ({
           ? incoming
           : [incoming];
 
-        setReferencedSources((prev) => [...prev, ...array.map((s) => ({ ...s, id: nanoid() }))]);
+        const additions = array.map((source) => ({ ...source, id: nanoid() }));
+        setReferencedSources((prev) => [...prev, ...additions]);
       },
       clear: clearReferencedSources,
       remove: (id: string) => {
@@ -780,7 +645,7 @@ export const PromptInputTextarea = ({
 }: PromptInputTextareaProps) => {
   const controller = useOptionalPromptInputController();
   const attachments = usePromptInputAttachments();
-  const [isComposing, setIsComposing] = useState(false);
+  const isComposing = useRef(false);
 
   const handleKeyDown: KeyboardEventHandler<HTMLTextAreaElement> = useCallback(
     (e) => {
@@ -793,7 +658,7 @@ export const PromptInputTextarea = ({
       }
 
       if (e.key === "Enter") {
-        if (isComposing || e.nativeEvent.isComposing) {
+        if (isComposing.current || e.nativeEvent.isComposing) {
           return;
         }
 
@@ -825,7 +690,7 @@ export const PromptInputTextarea = ({
         }
       }
     },
-    [onKeyDown, isComposing, attachments],
+    [onKeyDown, attachments],
   );
 
   const handlePaste: ClipboardEventHandler<HTMLTextAreaElement> = useCallback(
@@ -856,8 +721,13 @@ export const PromptInputTextarea = ({
     [attachments],
   );
 
-  const handleCompositionEnd = useCallback(() => setIsComposing(false), []);
-  const handleCompositionStart = useCallback(() => setIsComposing(true), []);
+  const handleCompositionEnd = useCallback(() => {
+    isComposing.current = false;
+  }, []);
+
+  const handleCompositionStart = useCallback(() => {
+    isComposing.current = true;
+  }, []);
 
   const controlledProps = controller
     ? {
@@ -1139,11 +1009,15 @@ export const PromptInputHoverCard = ({
   openDelay = 0,
   closeDelay = 0,
   ...props
-}: PromptInputHoverCardProps) => (
-  <PromptInputHoverCardDelayContext.Provider value={{ openDelay, closeDelay }}>
-    <HoverCard {...props} />
-  </PromptInputHoverCardDelayContext.Provider>
-);
+}: PromptInputHoverCardProps) => {
+  const delays = useMemo(() => ({ openDelay, closeDelay }), [openDelay, closeDelay]);
+
+  return (
+    <PromptInputHoverCardDelayContext.Provider value={delays}>
+      <HoverCard {...props} />
+    </PromptInputHoverCardDelayContext.Provider>
+  );
+};
 
 export type PromptInputHoverCardTriggerProps = ComponentProps<typeof HoverCardTrigger> & {
   readonly openDelay?: number;
