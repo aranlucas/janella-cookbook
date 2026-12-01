@@ -8,7 +8,7 @@
 
 - Validate server inputs with Zod before database operations; reuse `lib/validations.ts`. Client forms use React Hook Form with `@hookform/resolvers`.
 - Use typed inputs; use `unknown` and narrow when the type is unknown. Do not add `any`. If inference requires suppression, use `@ts-expect-error` with the reason.
-- Use `lib/errors.ts` for application errors. Server Actions return `ActionResult`; API routes use `withApiErrorHandler()` from `lib/api-response.ts`.
+- Use `lib/errors.ts` for application errors. Server Actions return `ActionResult`; API routes respond with `apiSuccess`, `apiError` or `apiValidationError` from `lib/api-response.ts`.
 - UI primitives use Base UI. Check the local component contract before assuming Radix-style `asChild` support.
 
 ## Scripts and libraries

@@ -1,36 +1,29 @@
-# Janella Cookbook feature roadmap
+# Roadmap
 
-Updated 2026-10-26. Proposed release order, not delivery dates or evidence of customer demand. Targets below are pilot decision gates, not measured results.
+## Now
 
-## User and outcome
+- **Ask about my recipes:** the AI assistant can search and open saved recipes, not just give generic cooking advice.
+- **What can I make?** Enter what's in the fridge and see saved recipes ranked by fewest missing ingredients, in the app and through MCP `list_recipes`.
+- **Scale a recipe:** change the servings on a recipe page and every quantity adjusts.
 
-A home cook who wants saved recipes to become meals they actually make, including when using an assistant through MCP.
+## Next
 
-## Prioritized releases
+- **Plan the week:** pick recipes for the week and get one combined shopping list with merged quantities.
+- **A shopping list that sticks:** the list is saved on the server, so it survives closing the tab and opens on your phone at the store.
+- **Cook mode:** one step at a time in large type, with the screen kept awake and tap-to-start step timers.
+- **Notes from each cook:** "I made this" asks what you changed and keeps it in the recipe's cooking history.
 
-| Order | Feature                                          | User value and scope                                                                                                                   | Release acceptance                                                                                                               |
-| ----- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Now   | Find a cookable choice from the saved collection | Extend MCP search with the same useful time, cuisine and ingredient constraints as the app, returning reasons and missing ingredients. | A user can choose among three relevant saved recipes and open the exact recipe without the assistant inventing ingredients.      |
-| Next  | Plan servings and a reviewed grocery handoff     | Build a small meal plan with serving adjustments, ingredient consolidation and an explicit review before list export.                  | Units and ambiguous ingredients stay visible; importing the approved plan into Shopping MCP does not double quantities on retry. |
-| Next  | A cooking session that remembers progress        | Provide a step-focused mode with recoverable position, timers and a final note/rating prompt, exposed appropriately to an assistant.   | A cook resumes after an interruption and records what changed without altering the original recipe accidentally.                 |
-| Later | A trusted family collection                      | Offer explicitly invited sharing of selected recipes/collections with clear read/edit rights and attribution.                          | An invited member can find a shared recipe; removing access prevents further reads and edits without deleting the owner’s copy.  |
+## Later
 
-## Measure value before expanding
+- **Family sign-in:** invited family members log in and can add or edit recipes. This is needed before the site can go without Vercel deployment protection.
+- **Your own photos:** upload a cover photo of the dish you made and have it stored with the recipe.
+- **Backup:** download the whole cookbook as one file.
 
-Track saved-to-cooked conversion within the pilot, time to choose dinner, corrections to imported/scaled ingredients and repeat cooking. Initial gate: five recipe-to-meal journeys preserve exact ingredients and produce a usable reviewed list.
+## Known bugs
 
-Collect the baseline before building the first slice. Use voluntary pilot feedback and minimal aggregate events; do not log private content or credentials to measure adoption. If the first workflow is not used again, revisit the problem before adding the later features. Revenue impact is unvalidated.
-
-## Dependencies and deliberate limits
-
-Do not claim dietary/allergen safety from AI parsing. Preserve original ingredient text and make corrections easy. Coordinate inventory with Pantry Pulse and cart preparation with Shopping MCP.
-
-## Access and abuse constraints
-
-Before opening the cookbook beyond a protected deployment:
-
-- Add authentication and authorization to recipe writes and private reads. See the current [access boundary](README.md#access-boundary).
-- Bound per-user or per-IP import and chat traffic. Public-address validation on source fetching does not provide rate limiting.
-- Replace unrestricted HTTP/HTTPS image-host patterns in `next.config.mjs` with an explicit image-source policy appropriate to imported recipes.
-
-Update this roadmap when a user-visible increment ships, recording the outcome and remaining limits.
+- Vercel builds have failed since 2026-12-01 because `DATABASE_URL` is missing from the build environment. Production still serves the 2026-10-29 build, so the BGE-M3 search change (#140) and everything after it is not live.
+- `/api/search` accepts `filters.tags` but ignores them.
+- Semantic search drops non-ASCII cuisine filters (for example "Créole") and compares cuisine case-sensitively.
+- Searching with `?q=` on `/recipes` cannot page past the first few pages of results.
+- `/search` shows only the first 20 results and has no next page.
+- `/api/chat` builds its OAuth redirect URL from the request `Host` header and accepts an unlimited number of messages.
