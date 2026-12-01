@@ -41,8 +41,8 @@ export function InstructionSteps({ instructions, className }: InstructionStepsPr
                 >
                   {index + 1}
                 </span>
-                <div className="flex max-w-prose flex-col gap-1.5 pbs-0.5">
-                  <p className="text-base leading-relaxed text-foreground sm:text-lg">
+                <div className="flex max-w-prose min-w-0 flex-col gap-1.5 pbs-0.5">
+                  <p className="text-base leading-relaxed wrap-anywhere text-foreground sm:text-lg">
                     {instruction.text}
                   </p>
                   {instruction.duration && (
