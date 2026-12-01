@@ -207,11 +207,10 @@ function statsBonus(recentlyUpdated: number, favorites: number): number {
 
 const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 
-export default async function DashboardPage() {
-  const stats = await getDashboardStats();
+function getDashboardStatRow(stats: Readonly<DashboardStats>): DashboardStat[] {
   const addedDelta = stats.recentlyAdded - stats.recentlyAddedPrevPeriod;
 
-  const statRow: DashboardStat[] = [
+  return [
     {
       label: "Recipes",
       value: stats.totalRecipes,
@@ -239,6 +238,11 @@ export default async function DashboardPage() {
       trend: `${addedDelta >= 0 ? "+" : ""}${addedDelta} vs the week before`,
     },
   ];
+}
+
+export default async function DashboardPage() {
+  const stats = await getDashboardStats();
+  const statRow = getDashboardStatRow(stats);
 
   const momentumLevel =
     stats.momentumScore > 60

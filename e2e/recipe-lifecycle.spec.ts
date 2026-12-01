@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { z } from "zod";
 
 const recipeListResponseSchema = z.object({
-  data: z.array(z.object({ title: z.string() }).passthrough()),
+  data: z.array(z.looseObject({ title: z.string() })),
 });
 
 const recipeDetailResponseSchema = z.object({

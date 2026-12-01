@@ -117,163 +117,10 @@ const PromptInputAttachmentsDisplay = () => {
   );
 };
 
-export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
-  const [text, setText] = useState<string>("");
+function useChatLocation() {
   const [location, setLocation] = useState<LocationData | null>(null);
   const [locationEnabled, setLocationEnabled] = useState(false);
   const [locationLoading, setLocationLoading] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
-  const hasInitializedRef = useRef(false);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768 || "ontouchstart" in window);
-    };
-
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-
-    return () => window.removeEventListener("resize", checkMobile);
-  }, []);
-
-  // Handle mobile keyboard - adjust viewport when keyboard opens
-  useEffect(() => {
-    if (!isMobile) {
-      return () => {};
-    }
-
-    const handleResize = () => {
-      // Scroll to bottom when keyboard opens
-      if (document.activeElement === inputRef.current) {
-        setTimeout(() => {
-          inputRef.current?.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
-        }, 100);
-      }
-    };
-
-    const visualViewport = window.visualViewport;
-
-    if (visualViewport) {
-      visualViewport.addEventListener("resize", handleResize);
-
-      return () => visualViewport.removeEventListener("resize", handleResize);
-    }
-
-    return () => {};
-  }, [isMobile]);
-
-  const {
-    messages,
-    sendMessage: sendChatMessage,
-    status,
-    error,
-  } = useChat({
-    onError: (chatError: Error) => {
-      console.error("Chat error:", chatError.message);
-
-      // Try to parse structured error responses
-      try {
-        const jsonMatch = chatError.message.match(/\{.*\}/);
-
-        if (jsonMatch) {
-          const parsed = jsonValueSchema.parse(JSON.parse(jsonMatch[0]));
-          const data = readJsonObject(parsed) ?? {};
-          const authorizationUrl = readJsonString(data.authorizationUrl ?? null);
-
-          // Handle auth required error with redirect
-          if (data.error === "auth_required" && authorizationUrl !== undefined) {
-            toast.info("Authentication required", {
-              description: "Redirecting to login...",
-            });
-            window.location.href = authorizationUrl;
-
-            return;
-          }
-
-          // Handle rate limit errors
-          if (data.error === "rate_limit" || chatError.message.includes("rate limit")) {
-            toast.error("Rate limit exceeded", {
-              description: "Please wait a moment before sending another message.",
-            });
-
-            return;
-          }
-
-          // Handle other structured errors
-          const message = readJsonString(data.message ?? null);
-
-          if (message !== undefined) {
-            toast.error("Error", {
-              description: message,
-            });
-
-            return;
-          }
-        }
-      } catch {
-        // Not a JSON error, continue to default handling
-      }
-
-      // Handle network errors
-      if (
-        chatError.message.includes("fetch") ||
-        chatError.message.includes("network") ||
-        chatError.message.includes("Failed to fetch")
-      ) {
-        toast.error("Network error", {
-          description: "Please check your internet connection and try again.",
-        });
-
-        return;
-      }
-
-      // Handle timeout errors
-      if (chatError.message.includes("timeout") || chatError.message.includes("timed out")) {
-        toast.error("Request timed out", {
-          description: "The server took too long to respond. Please try again.",
-        });
-
-        return;
-      }
-
-      // Default error message
-      toast.error("Something went wrong", {
-        description: "An error occurred while processing your message. Please try again.",
-      });
-    },
-  });
-
-  const sendMessage: typeof sendChatMessage = useCallback(
-    (message, options) => {
-      if (location) {
-        return sendChatMessage(message, {
-          ...options,
-          body: { ...options?.body, location },
-        });
-      }
-
-      return sendChatMessage(message, options);
-    },
-    [sendChatMessage, location],
-  );
-
-  const isLoading = status === "streaming" || status === "submitted";
-
-  // Auto-send initial message when recipe context is provided
-  useEffect(() => {
-    if (recipeContext && !hasInitializedRef.current && messages.length === 0) {
-      hasInitializedRef.current = true;
-      const initialMessage = `I'd like to chat about the recipe "${recipeContext.title}". Can you help me with cooking tips, ingredient substitutions, or ordering the ingredients?`;
-      sendMessage({
-        role: "user",
-        parts: [{ type: "text", text: initialMessage }],
-      }).catch(() => {});
-    }
-  }, [recipeContext, messages.length, sendMessage]);
 
   const requestLocation = useCallback(() => {
     if (!navigator.geolocation) {
@@ -341,6 +188,352 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
     }
   }, [locationEnabled, requestLocation]);
 
+  return { location, locationEnabled, locationLoading, toggleLocation };
+}
+
+function handleChatError(chatError: Error) {
+  console.error("Chat error:", chatError.message);
+
+  // Try to parse structured error responses
+  try {
+    const jsonMatch = chatError.message.match(/\{.*\}/);
+
+    if (jsonMatch) {
+      const parsed = jsonValueSchema.parse(JSON.parse(jsonMatch[0]));
+      const data = readJsonObject(parsed) ?? {};
+      const authorizationUrl = readJsonString(data.authorizationUrl ?? null);
+
+      // Handle auth required error with redirect
+      if (data.error === "auth_required" && authorizationUrl !== undefined) {
+        toast.info("Authentication required", {
+          description: "Redirecting to login...",
+        });
+        window.location.href = authorizationUrl;
+
+        return;
+      }
+
+      // Handle rate limit errors
+      if (data.error === "rate_limit" || chatError.message.includes("rate limit")) {
+        toast.error("Rate limit exceeded", {
+          description: "Please wait a moment before sending another message.",
+        });
+
+        return;
+      }
+
+      // Handle other structured errors
+      const message = readJsonString(data.message ?? null);
+
+      if (message !== undefined) {
+        toast.error("Error", {
+          description: message,
+        });
+
+        return;
+      }
+    }
+  } catch {
+    // Not a JSON error, continue to default handling
+  }
+
+  // Handle network errors
+  if (
+    chatError.message.includes("fetch") ||
+    chatError.message.includes("network") ||
+    chatError.message.includes("Failed to fetch")
+  ) {
+    toast.error("Network error", {
+      description: "Please check your internet connection and try again.",
+    });
+
+    return;
+  }
+
+  // Handle timeout errors
+  if (chatError.message.includes("timeout") || chatError.message.includes("timed out")) {
+    toast.error("Request timed out", {
+      description: "The server took too long to respond. Please try again.",
+    });
+
+    return;
+  }
+
+  // Default error message
+  toast.error("Something went wrong", {
+    description: "An error occurred while processing your message. Please try again.",
+  });
+}
+
+interface ChatConversationProps {
+  readonly messages: ReturnType<typeof useChat>["messages"];
+  readonly sendMessage: ReturnType<typeof useChat>["sendMessage"];
+  readonly isLoading: boolean;
+  readonly error?: Error;
+}
+
+function ChatConversation({ messages, sendMessage, isLoading, error }: ChatConversationProps) {
+  return (
+    <Conversation className="relative z-10 flex-1 bg-transparent">
+      <ConversationContent className="mx-auto w-full max-w-3xl px-4 py-6 md:px-6 md:pbs-8">
+        {messages.length === 0 ? (
+          <div className="flex h-full min-h-10vh flex-col justify-center gap-3 px-1">
+            <h1 className="font-display text-4xl leading-display font-semibold text-foreground sm:text-5xl">
+              What should we cook?
+            </h1>
+            <p className="max-w-lg text-lg leading-relaxed text-muted-foreground">
+              Ask for recipes, substitutions, meal prep ideas, or help with what&apos;s in your
+              fridge. Start with a prompt below or type your own.
+            </p>
+          </div>
+        ) : (
+          <>
+            {messages.map(({ id, role, parts }) => {
+              const textContent = parts
+                .filter((part): part is TextPart => part.type === "text")
+                .map((part) => part.text)
+                .join("\n");
+
+              return (
+                <MessageContextMenu
+                  key={id}
+                  messageContent={textContent}
+                  messageRole={role === "user" ? "user" : "assistant"}
+                >
+                  <Message
+                    from={role}
+                    className={role === "user" ? "max-w-chat-user" : "max-w-chat-assistant"}
+                  >
+                    <MessageContent
+                      className={
+                        role === "user"
+                          ? "rounded-3xl bg-linear-to-br from-primary to-primary/92 px-4 py-3 text-white shadow-sm shadow-primary/20"
+                          : "rounded-3xl border border-border/55 bg-popover px-4 py-3 text-foreground shadow-bubble"
+                      }
+                    >
+                      {parts
+                        .map((part, i) => ({ part, key: `${id}-part-${i}` }))
+                        .map(({ part, key }) => {
+                          switch (part.type) {
+                            case "dynamic-tool":
+                              return (
+                                <Tool key={key}>
+                                  <ToolHeader
+                                    type="dynamic-tool"
+                                    state={part.state}
+                                    toolName={part.toolName}
+                                    title={part.toolName}
+                                  />
+                                  <ToolContent>
+                                    <ToolInput input={part.input} />
+                                    {(part.state === "output-available" ||
+                                      part.state === "output-error") && (
+                                      <ToolOutput output={part.output} errorText={part.errorText} />
+                                    )}
+                                  </ToolContent>
+                                </Tool>
+                              );
+                            case "text":
+                              return (
+                                <MessageResponse
+                                  key={key}
+                                  className={
+                                    role === "user"
+                                      ? "text-white [&_*]:text-white"
+                                      : "text-foreground/95 [&_*]:text-foreground/95"
+                                  }
+                                >
+                                  {part.text}
+                                </MessageResponse>
+                              );
+                            case "file":
+                              return (
+                                <Image
+                                  key={key}
+                                  alt="Uploaded image"
+                                  className="max-h-48 rounded-xl object-cover shadow-sm"
+                                  height={512}
+                                  src={part.url}
+                                  unoptimized
+                                  width={512}
+                                />
+                              );
+                            case "custom":
+                            case "reasoning":
+                            case "reasoning-file":
+                            case "source-document":
+                            case "source-url":
+                            case "step-start":
+                            case "steering-message":
+                              return null;
+                          }
+
+                          return null;
+                        })}
+                    </MessageContent>
+                  </Message>
+                </MessageContextMenu>
+              );
+            })}
+            {isLoading && messages.at(-1)?.role === "user" && (
+              <Message from="assistant" className="max-w-chat-assistant">
+                <MessageContent className="rounded-3xl border border-border/55 bg-popover px-4 py-3 shadow-bubble">
+                  <div className="flex items-center gap-3 py-2">
+                    <div className="flex gap-1">
+                      <span
+                        className="chat-typing-dot size-2 rounded-full bg-primary/85"
+                        style={{ animationDelay: "0ms" }}
+                      />
+                      <span
+                        className="chat-typing-dot size-2 rounded-full bg-primary/85"
+                        style={{ animationDelay: "150ms" }}
+                      />
+                      <span
+                        className="chat-typing-dot size-2 rounded-full bg-primary/85"
+                        style={{ animationDelay: "300ms" }}
+                      />
+                    </div>
+                    <span className="text-sm font-medium text-foreground/75 italic">
+                      Cooking up a response...
+                    </span>
+                  </div>
+                </MessageContent>
+              </Message>
+            )}
+            {error && !isLoading && messages.at(-1)?.role === "user" && (
+              <Message from="assistant">
+                <MessageContent className="border border-red-200/60 bg-red-50/80 ring-1 ring-red-100">
+                  <div className="flex flex-col gap-3 py-2">
+                    <div className="flex items-center gap-2 text-red-600">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className="size-5"
+                        viewBox="0 0 20 20"
+                        fill="currentColor"
+                      >
+                        <path
+                          fillRule="evenodd"
+                          d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
+                      <span className="text-sm font-medium">Oops, something went wrong</span>
+                    </div>
+                    <p className="text-sm text-red-600/80">
+                      The kitchen had a little mishap. Let&apos;s try that again!
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const lastUserMessage = messages.at(-1);
+
+                        if (lastUserMessage?.role === "user") {
+                          hapticLight();
+                          sendMessage({
+                            role: "user",
+                            parts: lastUserMessage.parts,
+                          }).catch(() => {});
+                        }
+                      }}
+                      className="self-start rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-primary/90 hover:shadow active:scale-98"
+                    >
+                      Try again
+                    </button>
+                  </div>
+                </MessageContent>
+              </Message>
+            )}
+          </>
+        )}
+      </ConversationContent>
+      <ConversationScrollButton />
+    </Conversation>
+  );
+}
+
+export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
+  const { location, locationEnabled, locationLoading, toggleLocation } = useChatLocation();
+  const [text, setText] = useState<string>("");
+  const [isMobile, setIsMobile] = useState(false);
+  const hasInitializedRef = useRef(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768 || "ontouchstart" in window);
+    };
+
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+
+    return () => window.removeEventListener("resize", checkMobile);
+  }, []);
+
+  // Handle mobile keyboard - adjust viewport when keyboard opens
+  useEffect(() => {
+    const viewport = window.visualViewport;
+
+    if (!isMobile || !viewport) {
+      return () => {};
+    }
+
+    let timeout: number | undefined;
+
+    const handleResize = () => {
+      window.clearTimeout(timeout);
+
+      if (document.activeElement === inputRef.current) {
+        timeout = window.setTimeout(() => {
+          inputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 100);
+      }
+    };
+
+    viewport.addEventListener("resize", handleResize);
+
+    return () => {
+      viewport.removeEventListener("resize", handleResize);
+      window.clearTimeout(timeout);
+    };
+  }, [isMobile]);
+
+  const {
+    messages,
+    sendMessage: sendChatMessage,
+    status,
+    error,
+  } = useChat({
+    onError: handleChatError,
+  });
+
+  const sendMessage: typeof sendChatMessage = useCallback(
+    (message, options) => {
+      if (location) {
+        return sendChatMessage(message, {
+          ...options,
+          body: { ...options?.body, location },
+        });
+      }
+
+      return sendChatMessage(message, options);
+    },
+    [sendChatMessage, location],
+  );
+
+  const isLoading = status === "streaming" || status === "submitted";
+
+  // Auto-send initial message when recipe context is provided
+  useEffect(() => {
+    if (recipeContext && !hasInitializedRef.current && messages.length === 0) {
+      hasInitializedRef.current = true;
+      const initialMessage = `I'd like to chat about the recipe "${recipeContext.title}". Can you help me with cooking tips, ingredient substitutions, or ordering the ingredients?`;
+      sendMessage({
+        role: "user",
+        parts: [{ type: "text", text: initialMessage }],
+      }).catch(() => {});
+    }
+  }, [recipeContext, messages.length, sendMessage]);
+
   const handleSubmit = (message: PromptInputMessage) => {
     const hasText = Boolean(message.text?.trim());
     const hasFiles = message.files && message.files.length > 0;
@@ -372,19 +565,6 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
       parts,
     }).catch(() => {});
     setText("");
-  };
-
-  const handleSuggestionClick = (suggestion: string) => {
-    if (isLoading) {
-      return;
-    }
-
-    hapticLight();
-
-    sendMessage({
-      role: "user",
-      parts: [{ type: "text", text: suggestion }],
-    }).catch(() => {});
   };
 
   const handleVoiceTranscript = useCallback((transcript: string) => {
@@ -431,184 +611,12 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
 
   return (
     <div className="chat-container relative flex size-full flex-col overflow-hidden bg-transparent">
-      {/* Messages area */}
-      <Conversation className="relative z-10 flex-1 bg-transparent">
-        <ConversationContent className="mx-auto w-full max-w-3xl px-4 py-6 md:px-6 md:pbs-8">
-          {messages.length === 0 ? (
-            <div className="flex h-full min-h-10vh flex-col justify-center gap-3 px-1">
-              <h1 className="font-display text-4xl leading-display font-semibold text-foreground sm:text-5xl">
-                What should we cook?
-              </h1>
-              <p className="max-w-lg text-lg leading-relaxed text-muted-foreground">
-                Ask for recipes, substitutions, meal prep ideas, or help with what&apos;s in your
-                fridge. Start with a prompt below or type your own.
-              </p>
-            </div>
-          ) : (
-            <>
-              {messages.map(({ id, role, parts }) => {
-                const textContent = parts
-                  .filter((part): part is TextPart => part.type === "text")
-                  .map((part) => part.text)
-                  .join("\n");
-
-                return (
-                  <MessageContextMenu
-                    key={id}
-                    messageContent={textContent}
-                    messageRole={role === "user" ? "user" : "assistant"}
-                  >
-                    <Message
-                      from={role}
-                      className={role === "user" ? "max-w-chat-user" : "max-w-chat-assistant"}
-                    >
-                      <MessageContent
-                        className={
-                          role === "user"
-                            ? "rounded-3xl bg-linear-to-br from-primary to-primary/92 px-4 py-3 text-white shadow-sm shadow-primary/20"
-                            : "rounded-3xl border border-border/55 bg-popover px-4 py-3 text-foreground shadow-bubble"
-                        }
-                      >
-                        {parts
-                          .map((part, i) => ({ part, key: `${id}-part-${i}` }))
-                          .map(({ part, key }) => {
-                            switch (part.type) {
-                              case "dynamic-tool":
-                                return (
-                                  <Tool key={key}>
-                                    <ToolHeader
-                                      type="dynamic-tool"
-                                      state={part.state}
-                                      toolName={part.toolName}
-                                      title={part.toolName}
-                                    />
-                                    <ToolContent>
-                                      <ToolInput input={part.input} />
-                                      {(part.state === "output-available" ||
-                                        part.state === "output-error") && (
-                                        <ToolOutput
-                                          output={part.output}
-                                          errorText={part.errorText}
-                                        />
-                                      )}
-                                    </ToolContent>
-                                  </Tool>
-                                );
-                              case "text":
-                                return (
-                                  <MessageResponse
-                                    key={key}
-                                    className={
-                                      role === "user"
-                                        ? "text-white [&_*]:text-white"
-                                        : "text-foreground/95 [&_*]:text-foreground/95"
-                                    }
-                                  >
-                                    {part.text}
-                                  </MessageResponse>
-                                );
-                              case "file":
-                                return (
-                                  <Image
-                                    key={key}
-                                    alt="Uploaded image"
-                                    className="max-h-48 rounded-xl object-cover shadow-sm"
-                                    height={512}
-                                    src={part.url}
-                                    unoptimized
-                                    width={512}
-                                  />
-                                );
-                              case "custom":
-                              case "reasoning":
-                              case "reasoning-file":
-                              case "source-document":
-                              case "source-url":
-                              case "step-start":
-                              case "steering-message":
-                                return null;
-                            }
-
-                            return null;
-                          })}
-                      </MessageContent>
-                    </Message>
-                  </MessageContextMenu>
-                );
-              })}
-              {isLoading && messages.at(-1)?.role === "user" && (
-                <Message from="assistant" className="max-w-chat-assistant">
-                  <MessageContent className="rounded-3xl border border-border/55 bg-popover px-4 py-3 shadow-bubble">
-                    <div className="flex items-center gap-3 py-2">
-                      <div className="flex gap-1">
-                        <span
-                          className="chat-typing-dot size-2 rounded-full bg-primary/85"
-                          style={{ animationDelay: "0ms" }}
-                        />
-                        <span
-                          className="chat-typing-dot size-2 rounded-full bg-primary/85"
-                          style={{ animationDelay: "150ms" }}
-                        />
-                        <span
-                          className="chat-typing-dot size-2 rounded-full bg-primary/85"
-                          style={{ animationDelay: "300ms" }}
-                        />
-                      </div>
-                      <span className="text-sm font-medium text-foreground/75 italic">
-                        Cooking up a response...
-                      </span>
-                    </div>
-                  </MessageContent>
-                </Message>
-              )}
-              {error && !isLoading && messages.at(-1)?.role === "user" && (
-                <Message from="assistant">
-                  <MessageContent className="border border-red-200/60 bg-red-50/80 ring-1 ring-red-100">
-                    <div className="flex flex-col gap-3 py-2">
-                      <div className="flex items-center gap-2 text-red-600">
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          className="size-5"
-                          viewBox="0 0 20 20"
-                          fill="currentColor"
-                        >
-                          <path
-                            fillRule="evenodd"
-                            d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
-                            clipRule="evenodd"
-                          />
-                        </svg>
-                        <span className="text-sm font-medium">Oops, something went wrong</span>
-                      </div>
-                      <p className="text-sm text-red-600/80">
-                        The kitchen had a little mishap. Let&apos;s try that again!
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const lastUserMessage = messages.at(-1);
-
-                          if (lastUserMessage?.role === "user") {
-                            hapticLight();
-                            sendMessage({
-                              role: "user",
-                              parts: lastUserMessage.parts,
-                            }).catch(() => {});
-                          }
-                        }}
-                        className="self-start rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white shadow-sm transition-all hover:bg-primary/90 hover:shadow active:scale-98"
-                      >
-                        Try again
-                      </button>
-                    </div>
-                  </MessageContent>
-                </Message>
-              )}
-            </>
-          )}
-        </ConversationContent>
-        <ConversationScrollButton />
-      </Conversation>
+      <ChatConversation
+        messages={messages}
+        isLoading={isLoading}
+        error={error}
+        sendMessage={sendMessage}
+      />
 
       {/* Input area */}
       <div className="sticky inset-be-0 z-10 shrink-0 bg-linear-to-t from-background via-background/96 to-transparent pbs-2 pbe-3">
@@ -620,10 +628,10 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
                 {cookingSuggestions.map((suggestion) => (
                   <Suggestion
                     key={suggestion.text}
-                    onClick={() => handleSuggestionClick(suggestion.text)}
+                    onClick={() => handleQuickAction(suggestion.text)}
                     suggestion={suggestion.text}
                     variant="ghost"
-                    className="group/chip h-11 w-full justify-start gap-2 bg-popover text-foreground/95 shadow-chip outline-1 outline-muted/35 transition-all hover:bg-secondary/45 hover:text-primary hover:outline-primary/35"
+                    className="group/chip h-11 w-full justify-start gap-2 bg-popover text-foreground/95 shadow-chip outline-1 outline-muted/35 transition-colors hover:bg-secondary/45 hover:text-primary hover:outline-primary/35"
                   >
                     <span className="text-foreground/65 transition-colors group-hover/chip:text-primary">
                       {suggestion.icon}
@@ -636,10 +644,10 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
                 {cookingSuggestions.map((suggestion) => (
                   <Suggestion
                     key={suggestion.text}
-                    onClick={() => handleSuggestionClick(suggestion.text)}
+                    onClick={() => handleQuickAction(suggestion.text)}
                     suggestion={suggestion.text}
                     variant="ghost"
-                    className="group/chip gap-1.5 bg-popover text-foreground/95 shadow-chip-strong outline-1 outline-muted/35 transition-all hover:bg-secondary/45 hover:text-primary hover:outline-primary/35"
+                    className="group/chip gap-1.5 bg-popover text-foreground/95 shadow-chip-strong outline-1 outline-muted/35 transition-colors hover:bg-secondary/45 hover:text-primary hover:outline-primary/35"
                   >
                     <span className="text-foreground/65 transition-colors group-hover/chip:text-primary">
                       {suggestion.icon}
@@ -657,13 +665,14 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
             multiple
             accept="image/*"
             onSubmit={handleSubmit}
-            className="overflow-hidden rounded-3xl bg-popover shadow-composer outline-1 outline-muted/35 transition-all focus-within:shadow-composer-focus focus-within:outline-primary/45 [&_[data-slot=input-group]]:border-0 [&_[data-slot=input-group]]:bg-transparent [&_[data-slot=input-group]]:shadow-none [&_[data-slot=input-group]]:ring-0"
+            className="overflow-hidden rounded-3xl bg-popover shadow-composer outline-1 outline-muted/35 transition focus-within:shadow-composer-focus focus-within:outline-primary/45 [&_[data-slot=input-group]]:border-0 [&_[data-slot=input-group]]:bg-transparent [&_[data-slot=input-group]]:shadow-none [&_[data-slot=input-group]]:ring-0"
           >
             <PromptInputHeader>
               <PromptInputAttachmentsDisplay />
             </PromptInputHeader>
             <PromptInputBody>
               <PromptInputTextarea
+                ref={inputRef}
                 onChange={(event) => setText(event.target.value)}
                 value={text}
                 placeholder={
@@ -677,7 +686,7 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
             <PromptInputFooter>
               <PromptInputTools>
                 <PromptInputActionMenu>
-                  <PromptInputActionMenuTrigger className="size-8 rounded-xl bg-background/70 text-foreground/70 transition-all hover:bg-secondary/45 hover:text-primary" />
+                  <PromptInputActionMenuTrigger className="size-8 rounded-xl bg-background/70 text-foreground/70 transition-colors hover:bg-secondary/45 hover:text-primary" />
                   <PromptInputActionMenuContent className="w-56">
                     <PromptInputActionAddAttachments label="Add recipe photo" />
                     <PromptInputActionMenuItem onClick={handleCameraCapture}>
@@ -730,7 +739,7 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
               <PromptInputSubmit
                 disabled={!text.trim() || isLoading}
                 status={status}
-                className="bg-linear-to-br from-primary to-primary/85 text-white shadow-sm transition-all hover:from-primary/95 hover:to-primary/80 hover:shadow-md disabled:from-muted disabled:to-muted disabled:text-foreground/30 disabled:shadow-none"
+                className="bg-linear-to-br from-primary to-primary/85 text-white shadow-sm transition hover:from-primary/95 hover:to-primary/80 hover:shadow-md disabled:from-muted disabled:to-muted disabled:text-foreground/30 disabled:shadow-none"
               />
             </PromptInputFooter>
           </PromptInput>

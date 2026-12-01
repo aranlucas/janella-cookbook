@@ -81,8 +81,10 @@ export async function POST(request: Request) {
         },
       });
 
-      const tools = await mcpClient.tools();
-      const resourceList = await mcpClient.listResources();
+      const [tools, resourceList] = await Promise.all([
+        mcpClient.tools(),
+        mcpClient.listResources(),
+      ]);
 
       const resourceContents = await Promise.all(
         (resourceList.resources ?? []).map(async (r) => {

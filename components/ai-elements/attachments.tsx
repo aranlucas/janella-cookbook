@@ -381,11 +381,15 @@ export const AttachmentHoverCard = ({
   openDelay = 0,
   closeDelay = 0,
   ...props
-}: AttachmentHoverCardProps) => (
-  <AttachmentHoverCardDelayContext.Provider value={{ openDelay, closeDelay }}>
-    <HoverCard {...props} />
-  </AttachmentHoverCardDelayContext.Provider>
-);
+}: AttachmentHoverCardProps) => {
+  const delays = useMemo(() => ({ openDelay, closeDelay }), [openDelay, closeDelay]);
+
+  return (
+    <AttachmentHoverCardDelayContext.Provider value={delays}>
+      <HoverCard {...props} />
+    </AttachmentHoverCardDelayContext.Provider>
+  );
+};
 
 export type AttachmentHoverCardTriggerProps = ComponentProps<typeof HoverCardTrigger> & {
   readonly openDelay?: number;

@@ -42,7 +42,7 @@ export function createEmbeddingReindexer(dependencies: Readonly<EmbeddingReindex
     if (write) {
       for (const recipe of candidates) {
         // oxlint-disable-next-line eslint/no-await-in-loop -- Bound provider load and stop on the first failure.
-        const result = await dependencies.generateEmbedding(recipe.searchText);
+        const result = await dependencies.generateEmbedding(recipe.searchText); // react-doctor-disable-line react-doctor/async-await-in-loop
 
         if (result.isErr()) {
           throw result.error;

@@ -86,30 +86,18 @@ function RecipeImageRenderer({
   containerClassName,
   fallbackEmoji,
 }: RecipeImageRendererProps) {
-  const [isLoading, setIsLoading] = useState(imageCandidates.length > 0);
-  const [showEmojiFallback, setShowEmojiFallback] = useState(false);
+  const [loadedSrc, setLoadedSrc] = useState<string>();
   const [candidateIndex, setCandidateIndex] = useState(0);
   const currentSrc = imageCandidates[candidateIndex];
+  const isLoading = Boolean(currentSrc && currentSrc !== loadedSrc);
 
+  // A timeout and an error for the same URL both advance to the same candidate.
   const tryNextCandidate = useCallback(() => {
-    setCandidateIndex((currentIndex) => {
-      const nextIndex = currentIndex + 1;
-
-      if (nextIndex < imageCandidates.length) {
-        setIsLoading(true);
-
-        return nextIndex;
-      }
-
-      setShowEmojiFallback(true);
-      setIsLoading(false);
-
-      return currentIndex;
-    });
-  }, [imageCandidates.length]);
+    setCandidateIndex((index) => (index === candidateIndex ? index + 1 : index));
+  }, [candidateIndex]);
 
   useEffect(() => {
-    if (!currentSrc || showEmojiFallback || !isLoading) {
+    if (!currentSrc || !isLoading) {
       return () => {};
     }
 
@@ -118,9 +106,9 @@ function RecipeImageRenderer({
     }, 8000);
 
     return () => window.clearTimeout(timeout);
-  }, [currentSrc, isLoading, showEmojiFallback, tryNextCandidate]);
+  }, [currentSrc, isLoading, tryNextCandidate]);
 
-  if (!currentSrc || showEmojiFallback) {
+  if (!currentSrc) {
     return (
       <div
         className={cn(
@@ -141,13 +129,14 @@ function RecipeImageRenderer({
     className,
   );
 
-  const handleLoad = () => setIsLoading(false);
+  const handleLoad = () => setLoadedSrc(currentSrc);
   const handleError = () => tryNextCandidate();
 
   if (fill) {
     return (
       <div className={cn("absolute inset-0 overflow-hidden", containerClassName)}>
         <Image
+          key={currentSrc}
           src={currentSrc}
           alt={alt}
           fill
@@ -168,6 +157,7 @@ function RecipeImageRenderer({
   return (
     <div className={cn("relative overflow-hidden", containerClassName)}>
       <Image
+        key={currentSrc}
         src={currentSrc}
         alt={alt}
         width={width ?? 400}
