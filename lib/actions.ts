@@ -6,7 +6,7 @@ import { ok, err, safeTry, ResultAsync } from "neverthrow";
 import { prisma } from "@/lib/prisma";
 import { recipeRelations } from "@/lib/recipe-queries";
 import { generateUniqueSlug, generateTagSlug } from "@/lib/slug";
-import { recipeInputSchema } from "@/lib/validations";
+import { favoriteRecipeSchema, recipeIdSchema, recipeInputSchema } from "@/lib/validations";
 import { z } from "zod";
 import { generateSearchText, generateEmbedding } from "@/lib/embeddings";
 import type { Prisma } from "@prisma/client";
@@ -401,11 +401,19 @@ export async function updateRecipe(
   return actionResult;
 }
 
+// Guests can set the shared favorite flag. Sign-in is optional contributor attribution.
+// react-doctor-disable-next-line react-doctor/server-auth-actions
 export async function toggleFavorite(id: string, isFavorite: boolean): Promise<ActionResult> {
+  const input = favoriteRecipeSchema.safeParse({ id, isFavorite });
+
+  if (!input.success) {
+    return { success: false, error: input.error.issues[0]?.message ?? "Invalid favorite" };
+  }
+
   const actionResult = await ResultAsync.fromPromise(
     prisma.recipe.update({
-      where: { id },
-      data: { isFavorite },
+      where: { id: input.data.id },
+      data: { isFavorite: input.data.isFavorite },
       include: recipeRelations,
     }),
     (error) => toAppError(thrownValueSchema.parse(error)),
@@ -427,10 +435,18 @@ export async function toggleFavorite(id: string, isFavorite: boolean): Promise<A
   return actionResult;
 }
 
+// Guests can record a cook in the shared recipe history.
+// react-doctor-disable-next-line react-doctor/server-auth-actions
 export async function markAsCooked(id: string): Promise<ActionResult> {
+  const recipeId = recipeIdSchema.safeParse(id);
+
+  if (!recipeId.success) {
+    return { success: false, error: "Recipe ID is required" };
+  }
+
   const actionResult = await ResultAsync.fromPromise(
     prisma.recipe.update({
-      where: { id },
+      where: { id: recipeId.data },
       data: {
         cookCount: { increment: 1 },
         lastCooked: new Date(),

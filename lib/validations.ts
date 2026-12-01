@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+export const recipeIdSchema = z.string().trim().min(1, "Recipe ID is required");
+
+export const favoriteRecipeSchema = z.object({
+  id: recipeIdSchema,
+  isFavorite: z.boolean({ error: "Favorite must be true or false" }),
+});
+
 export const ingredientSchema = z.object({
   quantity: z.string().optional(),
   unit: z.string().optional(),
