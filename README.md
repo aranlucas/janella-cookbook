@@ -71,8 +71,7 @@ Browser tests write recipes, so use an **isolated development database**:
 
 ```sh
 pnpm build
-pnpm test:e2e        # Playwright, starts the built app
-pnpm exec e2e run    # tester-army/e2e journeys in tests/journeys
+pnpm test:e2e    # Playwright, starts the built app
 ```
 
 Live import tests need `LIVE_IMPORT_TESTS=1` and a FreeLLMAPI key. For deployed previews see [deployment E2E checks](docs/deployment-e2e.md).
