@@ -240,7 +240,8 @@ export function ManualRecipeForm({
   };
 
   const submitLabel = isEditing ? "Update Recipe" : "Save recipe";
-  const isDirty = form.formState.isDirty;
+  const { isDirty, isReady } = form.formState;
+  const disabled = !isReady || isPending;
 
   const handleInvalid = () => {
     setSectionOpen({
@@ -275,7 +276,7 @@ export function ManualRecipeForm({
               {saveError}
             </p>
           )}
-          <fieldset disabled={isPending} className="contents">
+          <fieldset disabled={disabled} className="contents">
             <BasicRecipeFields open={sectionOpen.basic} onToggle={() => toggleSection("basic")} />
             <IngredientFields
               open={sectionOpen.ingredients}
@@ -301,7 +302,7 @@ export function ManualRecipeForm({
                       ? "No new changes"
                       : "Ready to save"}
               </p>
-              <Button type="submit" size="lg" className="px-5" disabled={isPending}>
+              <Button type="submit" size="lg" className="px-5" disabled={disabled}>
                 {isPending ? (
                   <>
                     <Loader2 className="me-2 size-4 animate-spin" aria-hidden="true" />
