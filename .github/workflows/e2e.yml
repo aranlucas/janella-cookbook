@@ -53,8 +53,8 @@ jobs:
       - name: Initialize isolated test database
         run: pnpm run db:push
 
-      - name: Install Playwright browsers
-        run: pnpm exec playwright install chromium --with-deps
+      - name: Install Chromium headless shell
+        run: pnpm exec playwright install chromium --only-shell
 
       - name: Build app
         run: pnpm run build
@@ -109,8 +109,8 @@ jobs:
           cache: true
           require-lockfile: true
 
-      - name: Install Playwright browsers
-        run: pnpm exec playwright install chromium --with-deps
+      - name: Install Chromium headless shell
+        run: pnpm exec playwright install chromium --only-shell
 
       - name: Test deployed app
         run: pnpm test:e2e:deployment

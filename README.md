@@ -18,7 +18,7 @@ A personal family cookbook: save the recipes you cook, import new ones, and find
 
 ## Run locally
 
-You need Node.js 24, the pnpm version pinned in `package.json`, and PostgreSQL with the pgvector extension.
+You need the Node.js version in `.nvmrc`, the pnpm version pinned in `package.json`, and PostgreSQL with the pgvector extension.
 
 ```sh
 pnpm install
@@ -65,11 +65,17 @@ pnpm typecheck
 pnpm test
 ```
 
-Vitest needs no credentials. CI also sets `RUN_EMBEDDING_DB_TESTS=1` to run SQL tests against a throwaway pgvector database.
+To run the database and concurrency tests that CI enables, set `DATABASE_URL` to a throwaway pgvector database, then run:
+
+```sh
+pnpm db:push
+RUN_EMBEDDING_DB_TESTS=1 RUN_EMBEDDING_CONCURRENCY_TESTS=1 pnpm test
+```
 
 Browser tests write recipes, so use an **isolated development database**:
 
 ```sh
+pnpm exec playwright install --with-deps --only-shell chromium
 pnpm build
 pnpm test:e2e    # Playwright, starts the built app
 ```

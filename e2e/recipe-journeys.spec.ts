@@ -45,7 +45,9 @@ test("cleared preparation time stays cleared after editing and reopening @isolat
   const editPath = `${new URL(page.url()).pathname}/edit`;
 
   await page.goto(editPath);
-  await page.getByLabel("Prep Time (min)").fill("");
+  const prepTime = page.getByLabel("Prep Time (min)");
+  await expect(prepTime).toHaveValue("10");
+  await prepTime.fill("");
   await page.getByRole("button", { name: "Update Recipe", exact: true }).click();
   await expect(page).not.toHaveURL(/\/edit$/);
   await expect(page.locator("dl > div").filter({ hasText: "Total" })).toContainText("20 min");

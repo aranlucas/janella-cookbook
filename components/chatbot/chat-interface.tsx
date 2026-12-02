@@ -454,13 +454,13 @@ function ChatConversation({ messages, sendMessage, isLoading, error }: ChatConve
 export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
   const { location, locationEnabled, locationLoading, toggleLocation } = useChatLocation();
   const [text, setText] = useState<string>("");
-  const [isMobile, setIsMobile] = useState(false);
+  const [layout, setLayout] = useState<"mobile" | "desktop" | null>(null);
   const hasInitializedRef = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768 || "ontouchstart" in window);
+      setLayout(window.innerWidth < 768 || "ontouchstart" in window ? "mobile" : "desktop");
     };
 
     checkMobile();
@@ -473,7 +473,7 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
   useEffect(() => {
     const viewport = window.visualViewport;
 
-    if (!isMobile || !viewport) {
+    if (layout !== "mobile" || !viewport) {
       return () => {};
     }
 
@@ -495,7 +495,7 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
       viewport.removeEventListener("resize", handleResize);
       window.clearTimeout(timeout);
     };
-  }, [isMobile]);
+  }, [layout]);
 
   const {
     messages,
@@ -661,6 +661,7 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
 
           {/* Input */}
           <PromptInput
+            inert={layout === null}
             globalDrop
             multiple
             accept="image/*"
