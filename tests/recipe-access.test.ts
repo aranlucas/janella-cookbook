@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { parseUserInput } from "better-auth/db";
 import {
   createRecipe,
   deleteRecipe,
@@ -9,6 +10,7 @@ import {
   updateRecipe,
 } from "@/lib/actions";
 import { previewRecipe, restoreRecipePreview } from "@/lib/imports/actions";
+import { auth } from "@/lib/auth";
 import { canManageRecipe, type Viewer } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { deleteRecipeAs, saveRecipe, updateRecipeAs } from "@/lib/recipe-service";
@@ -161,6 +163,22 @@ describe("recipe ownership", () => {
       slug: "soup",
     });
     expect(create).not.toHaveBeenCalled();
+  });
+});
+
+// Sign-up and profile updates pass their request body through this parser. Admins edit every
+// recipe, so a body that names a role must never be able to grant one.
+describe("the member role", () => {
+  test("sign-up ignores a requested role and every account starts as a member", () => {
+    expect(parseUserInput(auth.options, { role: "admin" }, "create")).toMatchObject({
+      role: "member",
+    });
+  });
+
+  test("a profile update cannot change the role", () => {
+    expect(() => parseUserInput(auth.options, { role: "admin" }, "update")).toThrow(
+      "role is not allowed to be set",
+    );
   });
 });
 

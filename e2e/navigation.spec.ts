@@ -45,6 +45,8 @@ test.describe("Navigation", () => {
       "/search",
       "/categories",
       "/favorites",
+      // A visitor is sent on to sign in.
+      "/recipes/new",
       "/sign-in",
       "/sign-up",
       "/about",
