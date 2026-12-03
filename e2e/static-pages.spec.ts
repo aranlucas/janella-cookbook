@@ -4,9 +4,8 @@ test.describe("About page", () => {
   test("renders about page content", async ({ page }) => {
     await page.goto("/about");
 
-    await expect(page.getByText("About the")).toBeVisible();
-    await expect(page.getByText("Philosophy")).toBeVisible();
-    await expect(page.getByText("Fresh ingredients are the heart of every dish.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "About the kitchen" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "How the library works" })).toBeVisible();
   });
 });
 

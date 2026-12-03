@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Clock, Heart } from "lucide-react";
 import { RecipeImage } from "@/components/ui/recipe-image";
+import { useMember } from "@/components/providers/member-context";
 import { cn, formatMinutes } from "@/lib/utils";
 import type { Difficulty, RecipeWithRelations } from "@/types/recipe";
 
@@ -12,6 +13,7 @@ interface RecipeCardProps {
   readonly priority?: boolean;
   /** "feature" is the oversized lead card on the home page */
   readonly variant?: "default" | "feature";
+  readonly hideByline?: boolean;
 }
 
 const difficultyLabel: Record<Difficulty, string> = {
@@ -26,8 +28,10 @@ export function RecipeCard({
   className,
   priority = false,
   variant = "default",
+  hideByline = false,
 }: RecipeCardProps) {
   const isFeature = variant === "feature";
+  const { isFavorite } = useMember();
 
   return (
     <Link
@@ -64,10 +68,10 @@ export function RecipeCard({
             {recipe.title.trim().charAt(0).toUpperCase()}
           </span>
         )}
-        {recipe.isFavorite && (
+        {isFavorite(recipe.id) && (
           <span className="absolute inset-e-2.5 inset-bs-2.5 z-20 flex size-8 items-center justify-center rounded-full bg-background/90 text-primary backdrop-blur-sm">
             <Heart className="size-4 fill-current" aria-hidden="true" />
-            <span className="sr-only">Favorite</span>
+            <span className="sr-only">In your favorites</span>
           </span>
         )}
       </div>
@@ -98,6 +102,12 @@ export function RecipeCard({
           {recipe.difficulty && <span>{difficultyLabel[recipe.difficulty]}</span>}
           {isFeature && recipe.cuisine && <span>{recipe.cuisine}</span>}
         </div>
+
+        {recipe.createdBy && !hideByline && (
+          <p className="mbs-1 truncate text-sm text-muted-foreground">
+            from <span className="font-medium text-foreground/80">{recipe.createdBy.name}</span>
+          </p>
+        )}
       </div>
     </Link>
   );

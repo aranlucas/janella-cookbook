@@ -16,7 +16,7 @@ export function AddRecipeButton({ variant = "desktop", onClick, className }: Add
     <Link
       href="/recipes/new"
       onClick={onClick}
-      aria-label={variant === "icon" ? "Add new recipe" : undefined}
+      aria-label={variant === "icon" ? "Share a recipe" : undefined}
       className={cn(
         buttonVariants({ size: variant === "icon" ? "icon" : "default" }),
         "gap-2",
@@ -26,7 +26,7 @@ export function AddRecipeButton({ variant = "desktop", onClick, className }: Add
       )}
     >
       <Plus className="size-4" />
-      {variant !== "icon" && (variant === "mobile" ? "Add New Recipe" : "New Recipe")}
+      {variant !== "icon" && "Share a recipe"}
     </Link>
   );
 }

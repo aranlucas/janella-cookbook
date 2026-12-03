@@ -8,6 +8,8 @@ export const recipeRelations = {
   instructions: { orderBy: { sortOrder: "asc" } },
   tags: true,
   images: true,
+  // Public byline only. Never widen this: the object reaches client props and REST responses.
+  createdBy: { select: { id: true, name: true } },
 } as const satisfies Prisma.RecipeInclude;
 
 const recipeSummarySelect = {
@@ -20,9 +22,9 @@ const recipeSummarySelect = {
   cuisine: true,
   course: true,
   difficulty: true,
-  isFavorite: true,
   rating: true,
   tags: { select: { name: true, slug: true } },
+  createdBy: { select: { id: true, name: true } },
 } satisfies Prisma.RecipeSelect;
 
 export type RecipeSummary = Prisma.RecipeGetPayload<{ select: typeof recipeSummarySelect }>;
@@ -31,6 +33,10 @@ type RecipeOrderBy = Readonly<Prisma.RecipeOrderByWithRelationInput>;
 
 export type RecipeListOptions = Readonly<Partial<RecipeListInput>> & {
   readonly orderBy?: RecipeOrderBy | readonly RecipeOrderBy[];
+  /** Member ID: only recipes this member has favorited. */
+  readonly favoritedBy?: string;
+  /** Member ID: only recipes this member shared. */
+  readonly createdById?: string;
 };
 
 function isOrderByList(
@@ -84,8 +90,12 @@ export async function listRecipes(
     where.tags = { some: { slug: options.tag } };
   }
 
-  if (options.isFavorite !== undefined) {
-    where.isFavorite = options.isFavorite;
+  if (options.favoritedBy) {
+    where.favoritedBy = { some: { userId: options.favoritedBy } };
+  }
+
+  if (options.createdById) {
+    where.createdById = options.createdById;
   }
 
   if (options.maxTime !== undefined) {

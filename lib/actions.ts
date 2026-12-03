@@ -1,240 +1,36 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-import { after } from "next/server";
-import { ok, err, safeTry, ResultAsync } from "neverthrow";
 import { prisma } from "@/lib/prisma";
-import { recipeRelations } from "@/lib/recipe-queries";
-import { generateUniqueSlug, generateTagSlug } from "@/lib/slug";
-import { favoriteRecipeSchema, recipeIdSchema, recipeInputSchema } from "@/lib/validations";
-import { z } from "zod";
-import { generateSearchText, generateEmbedding } from "@/lib/embeddings";
-import type { Prisma } from "@prisma/client";
-import { AppError, ValidationError, thrownValueSchema, toAppError } from "@/lib/errors";
-import type { RecipeInput, RecipeWithRelations } from "@/types/recipe";
-import { createRecipeSearchProjection } from "@/lib/search-projection";
-import { persistRecipeEmbedding } from "@/lib/embedding-index";
-
-export type ActionResult<T = RecipeWithRelations> =
-  | { success: true; data: T; slug?: string }
-  | { success: false; error: string };
-
-function trimToNull(value: string | null | undefined) {
-  const trimmed = value?.trim();
-
-  return trimmed && trimmed.length > 0 ? trimmed : null;
-}
-
-// Updates distinguish omitted (preserve) from submitted; blank submitted text clears.
-function trimToNullIfProvided(value: string | null | undefined) {
-  return value === undefined ? undefined : trimToNull(value);
-}
-
-function zeroToNull(value: number) {
-  if (value === 0) {
-    return null;
-  }
-
-  return value;
-}
-
-interface CreateIngredientInput {
-  readonly quantity?: string;
-  readonly unit?: string;
-  readonly name: string;
-  readonly notes?: string;
-  readonly group?: string;
-  readonly sortOrder: number;
-}
-
-interface CreateInstructionInput {
-  readonly text: string;
-  readonly group?: string;
-  readonly sortOrder: number;
-  readonly duration?: number;
-  readonly imageUrl?: string;
-}
-
-interface CreateRecipeInDbInput {
-  readonly title: string;
-  readonly slug: string;
-  readonly saveKey?: string;
-  readonly description?: string | null;
-  readonly prepTime?: number | null;
-  readonly cookTime?: number | null;
-  readonly totalTime?: number | null;
-  readonly servings?: string | null;
-  readonly difficulty?: RecipeInput["difficulty"];
-  readonly cuisine?: string | null;
-  readonly course?: RecipeInput["course"] | null;
-  readonly sourceUrl?: string | null;
-  readonly sourceType: RecipeInput["sourceType"];
-  readonly imageUrl?: string | null;
-  readonly notes?: string | null;
-  readonly rating?: number | null;
-  readonly ingredients: readonly CreateIngredientInput[];
-  readonly instructions: readonly CreateInstructionInput[];
-  readonly tagNames?: readonly string[];
-}
-
-const recipeUpdateSchema = recipeInputSchema.partial().extend({
-  isFavorite: z.boolean().optional(),
-  cookCount: z.number().int().nonnegative().optional(),
-  lastCooked: z.string().datetime().optional(),
-});
-
-type RecipeUpdateInput = Readonly<
-  Partial<Omit<RecipeInput, "prepTime" | "cookTime" | "totalTime" | "rating">> & {
-    prepTime?: number | null;
-    cookTime?: number | null;
-    totalTime?: number | null;
-    rating?: number | null;
-    isFavorite?: boolean;
-    cookCount?: number;
-    lastCooked?: string;
-  }
->;
-
-function revalidateRecipes(slug?: string) {
-  for (const path of ["/", "/recipes", "/favorites", "/categories", "/search"]) {
-    revalidatePath(path);
-  }
-
-  if (slug) {
-    revalidatePath(`/recipe/${slug}`);
-    revalidatePath(`/recipe/${slug}/edit`);
-  }
-}
+import { getViewer } from "@/lib/session";
+import {
+  deleteRecipeAs,
+  recordCook,
+  saveRecipe,
+  setFavorite,
+  updateRecipeAs,
+  type ActionResult,
+  type CookState,
+  type FavoriteState,
+  type RecipeUpdateInput,
+} from "@/lib/recipe-service";
+import type { RecipeInput } from "@/types/recipe";
 
 /**
- * Defer embedding generation to run after the response is sent.
- * Uses Next.js after() so the user gets their recipe immediately
- * while the embedding is generated in the background for search.
+ * Every export here is a public endpoint. Each one resolves the member from the session itself
+ * and never accepts one as an argument; the writes live in lib/recipe-service.ts.
  */
-const searchProjection = createRecipeSearchProjection<Prisma.TransactionClient>({
-  generateSearchText,
-  generateEmbedding,
-  invalidate: (tx, recipeId, searchText) => tx.$executeRaw`
-    UPDATE "Recipe"
-    SET "searchText" = ${searchText}, embedding = NULL
-    WHERE id = ${recipeId}
-  `,
-  persistEmbedding: persistRecipeEmbedding,
-});
-
-function deferEmbeddingGeneration(recipeId: string, searchText: string) {
-  after(searchProjection.embeddingJob(recipeId, searchText));
+function signInRequired(action: string) {
+  return {
+    success: false as const,
+    error: `Sign in to ${action}. Your work on this page is kept.`,
+    code: "SIGN_IN_REQUIRED" as const,
+  };
 }
 
-function createRecipeInDb(data: CreateRecipeInDbInput) {
-  return prisma.$transaction(async (tx) => {
-    const recipe = await tx.recipe.create({
-      data: {
-        saveKey: data.saveKey,
-        title: data.title,
-        slug: data.slug,
-        description: trimToNull(data.description),
-        prepTime: data.prepTime,
-        cookTime: data.cookTime,
-        totalTime: data.totalTime,
-        servings: trimToNull(data.servings),
-        difficulty: data.difficulty ?? "MEDIUM",
-        cuisine: trimToNull(data.cuisine),
-        course: data.course,
-        sourceUrl: trimToNull(data.sourceUrl),
-        sourceType: data.sourceType,
-        imageUrl: trimToNull(data.imageUrl),
-        notes: trimToNull(data.notes),
-        rating: data.rating,
-        ingredients: {
-          create: data.ingredients.map((ingredient) => ({ ...ingredient })),
-        },
-        instructions: {
-          create: data.instructions.map((instruction) => ({ ...instruction })),
-        },
-        tags: {
-          connectOrCreate: (data.tagNames ?? []).map((name) => ({
-            where: { slug: generateTagSlug(name) },
-            create: { name, slug: generateTagSlug(name) },
-          })),
-        },
-      },
-      include: recipeRelations,
-    });
-
-    return (await searchProjection.update(tx, recipe)).recipe;
-  });
-}
-
-// Persist a reviewed recipe. A retry with the same key returns the same record.
 export async function createRecipe(input: RecipeInput, saveKey?: string): Promise<ActionResult> {
-  const validated = recipeInputSchema.safeParse(input);
+  const viewer = await getViewer();
 
-  if (!validated.success) {
-    return { success: false, error: validated.error.issues[0]?.message || "Invalid recipe" };
-  }
-
-  if (saveKey && !z.string().uuid().safeParse(saveKey).success) {
-    return { success: false, error: "Invalid save key" };
-  }
-
-  const data = validated.data;
-  const include = recipeRelations;
-
-  try {
-    if (saveKey) {
-      const existing = await prisma.recipe.findUnique({ where: { saveKey }, include });
-
-      if (existing) {
-        return { success: true, data: existing, slug: existing.slug };
-      }
-    }
-
-    const slugResult = await generateUniqueSlug(data.title);
-
-    if (slugResult.isErr()) {
-      return { success: false, error: slugResult.error.message };
-    }
-
-    const totalTime = data.totalTime ?? ((data.prepTime ?? 0) + (data.cookTime ?? 0) || undefined);
-
-    const recipe = await createRecipeInDb({
-      ...data,
-      slug: slugResult.value,
-      saveKey,
-      totalTime,
-      tagNames: [...new Set(data.tags?.map((tag) => tag.trim()).filter(Boolean))],
-      ingredients: data.ingredients.map((ingredient, sortOrder) => ({ ...ingredient, sortOrder })),
-      instructions: data.instructions.map((instruction, sortOrder) => ({
-        ...instruction,
-        sortOrder,
-      })),
-    });
-
-    deferEmbeddingGeneration(recipe.id, recipe.searchText);
-    revalidateRecipes(recipe.slug);
-
-    return { success: true, data: recipe, slug: recipe.slug };
-  } catch (error) {
-    if (saveKey) {
-      try {
-        const existing = await prisma.recipe.findUnique({ where: { saveKey }, include });
-
-        if (existing) {
-          return { success: true, data: existing, slug: existing.slug };
-        }
-      } catch {
-        /* Keep the original failure. */
-      }
-    }
-
-    console.error("Recipe save failed:", error);
-
-    return {
-      success: false,
-      error: "Could not save the recipe. Your draft is still here; please retry.",
-    };
-  }
+  return viewer ? saveRecipe(input, saveKey, viewer) : signInRequired("share a recipe");
 }
 
 export async function updateRecipe(
@@ -242,261 +38,52 @@ export async function updateRecipe(
   input: RecipeUpdateInput,
   expectedUpdatedAt?: string,
 ): Promise<ActionResult> {
-  const validated = recipeUpdateSchema.safeParse(input);
+  const viewer = await getViewer();
 
-  if (!validated.success) {
-    return { success: false, error: validated.error.issues[0]?.message || "Invalid recipe" };
-  }
-
-  input = validated.data;
-
-  const actionResult = await safeTry(async function* () {
-    const existing = yield* ResultAsync.fromPromise(
-      prisma.recipe.findUnique({ where: { id } }),
-      (error) => toAppError(thrownValueSchema.parse(error)),
-    )
-      .andThen((found) =>
-        found ? ok(found) : err(new AppError("Recipe not found", "RECIPE_NOT_FOUND", 404)),
-      )
-      .safeUnwrap();
-
-    let slug = existing.slug;
-
-    if (input.title && input.title !== existing.title) {
-      slug = yield* generateUniqueSlug(input.title, id).safeUnwrap();
-    }
-
-    // Preserve an explicit total when timing fields are untouched. A derived
-    // total is persisted before generating the canonical search projection.
-    let totalTime: number | null | undefined;
-
-    if (input.totalTime !== undefined) {
-      totalTime = input.totalTime;
-    } else if (input.prepTime !== undefined || input.cookTime !== undefined) {
-      totalTime = zeroToNull(
-        (input.prepTime !== undefined ? (input.prepTime ?? 0) : (existing.prepTime ?? 0)) +
-          (input.cookTime !== undefined ? (input.cookTime ?? 0) : (existing.cookTime ?? 0)),
-      );
-    }
-
-    const updateData: Prisma.RecipeUpdateInput = {
-      title: input.title,
-      slug,
-      description: trimToNullIfProvided(input.description),
-      prepTime: input.prepTime,
-      cookTime: input.cookTime,
-      totalTime,
-      servings: trimToNullIfProvided(input.servings),
-      difficulty: input.difficulty,
-      cuisine: trimToNullIfProvided(input.cuisine),
-      course: input.course,
-      sourceUrl: trimToNullIfProvided(input.sourceUrl),
-      imageUrl: trimToNullIfProvided(input.imageUrl),
-      notes: trimToNullIfProvided(input.notes),
-      rating: input.rating,
-      isFavorite: input.isFavorite,
-      cookCount: input.cookCount,
-      lastCooked: input.lastCooked ? new Date(input.lastCooked) : undefined,
-    };
-
-    // Perform the update atomically so a failed nested write cannot leave
-    // the recipe without its previous ingredients or instructions.
-    const { recipe, searchTextChanged } = yield* ResultAsync.fromPromise(
-      prisma.$transaction(async (tx) => {
-        if (expectedUpdatedAt) {
-          const locked = await tx.recipe.updateMany({
-            where: { id, updatedAt: new Date(expectedUpdatedAt) },
-            data: { updatedAt: new Date() },
-          });
-
-          if (!locked.count) {
-            throw new ValidationError(
-              "This recipe changed while you were editing. Reload it before saving.",
-            );
-          }
-        }
-
-        const tagConnections = input.tags
-          ? await Promise.all(
-              input.tags.map(async (tagName) => {
-                const tagSlug = generateTagSlug(tagName);
-
-                const tag = await tx.tag.upsert({
-                  where: { slug: tagSlug },
-                  create: { name: tagName, slug: tagSlug },
-                  update: {},
-                });
-
-                return { id: tag.id };
-              }),
-            )
-          : [];
-
-        if (input.ingredients) {
-          await tx.ingredient.deleteMany({ where: { recipeId: id } });
-        }
-
-        if (input.instructions) {
-          await tx.instruction.deleteMany({ where: { recipeId: id } });
-        }
-
-        const updated = await tx.recipe.update({
-          where: { id },
-          data: {
-            ...updateData,
-            ...(input.ingredients && {
-              ingredients: {
-                create: input.ingredients.map((ing, index) => ({
-                  quantity: ing.quantity,
-                  unit: ing.unit,
-                  name: ing.name,
-                  notes: ing.notes,
-                  group: ing.group,
-                  sortOrder: ing.sortOrder ?? index,
-                })),
-              },
-            }),
-            ...(input.instructions && {
-              instructions: {
-                create: input.instructions.map((inst, index) => ({
-                  text: inst.text,
-                  group: inst.group,
-                  sortOrder: inst.sortOrder ?? index,
-                  duration: inst.duration,
-                  imageUrl: inst.imageUrl,
-                })),
-              },
-            }),
-            ...(input.tags && {
-              tags: {
-                set: tagConnections,
-              },
-            }),
-          },
-          include: recipeRelations,
-        });
-
-        return searchProjection.update(tx, updated);
-      }),
-      (error) => toAppError(thrownValueSchema.parse(error)),
-    ).safeUnwrap();
-
-    if (searchTextChanged) {
-      deferEmbeddingGeneration(id, recipe.searchText);
-    }
-
-    revalidateRecipes(existing.slug);
-    revalidateRecipes(slug);
-
-    return ok<ActionResult>({ success: true, data: recipe, slug });
-  }).match(
-    (result) => result,
-    (error) => {
-      console.error("Error updating recipe:", error);
-
-      return { success: false as const, error: error.message };
-    },
-  );
-
-  return actionResult;
-}
-
-// Guests can set the shared favorite flag. Sign-in is optional contributor attribution.
-// react-doctor-disable-next-line react-doctor/server-auth-actions
-export async function toggleFavorite(id: string, isFavorite: boolean): Promise<ActionResult> {
-  const input = favoriteRecipeSchema.safeParse({ id, isFavorite });
-
-  if (!input.success) {
-    return { success: false, error: input.error.issues[0]?.message ?? "Invalid favorite" };
-  }
-
-  const actionResult = await ResultAsync.fromPromise(
-    prisma.recipe.update({
-      where: { id: input.data.id },
-      data: { isFavorite: input.data.isFavorite },
-      include: recipeRelations,
-    }),
-    (error) => toAppError(thrownValueSchema.parse(error)),
-  )
-    .map((recipe) => {
-      revalidateRecipes(recipe.slug);
-
-      return recipe;
-    })
-    .match(
-      (recipe) => ({ success: true as const, data: recipe }),
-      (error) => {
-        console.error("Error toggling favorite:", error);
-
-        return { success: false as const, error: error.message };
-      },
-    );
-
-  return actionResult;
-}
-
-// Guests can record a cook in the shared recipe history.
-// react-doctor-disable-next-line react-doctor/server-auth-actions
-export async function markAsCooked(id: string): Promise<ActionResult> {
-  const recipeId = recipeIdSchema.safeParse(id);
-
-  if (!recipeId.success) {
-    return { success: false, error: "Recipe ID is required" };
-  }
-
-  const actionResult = await ResultAsync.fromPromise(
-    prisma.recipe.update({
-      where: { id: recipeId.data },
-      data: {
-        cookCount: { increment: 1 },
-        lastCooked: new Date(),
-      },
-      include: recipeRelations,
-    }),
-    (error) => toAppError(thrownValueSchema.parse(error)),
-  )
-    .map((recipe) => {
-      revalidateRecipes(recipe.slug);
-
-      return recipe;
-    })
-    .match(
-      (recipe) => ({ success: true as const, data: recipe }),
-      (error) => {
-        console.error("Error marking as cooked:", error);
-
-        return { success: false as const, error: error.message };
-      },
-    );
-
-  return actionResult;
+  return viewer
+    ? updateRecipeAs(viewer, id, input, expectedUpdatedAt)
+    : signInRequired("edit this recipe");
 }
 
 export async function deleteRecipe(id: string): Promise<ActionResult<null>> {
-  const actionResult = await ResultAsync.fromPromise(
-    prisma.recipe.findUnique({ where: { id } }),
-    (error) => toAppError(thrownValueSchema.parse(error)),
-  )
-    .andThen((existing) =>
-      existing ? ok(existing) : err(new AppError("Recipe not found", "RECIPE_NOT_FOUND", 404)),
-    )
-    .andThen(() =>
-      ResultAsync.fromPromise(prisma.recipe.delete({ where: { id } }), (error) =>
-        toAppError(thrownValueSchema.parse(error)),
-      ),
-    )
-    .match(
-      () => {
-        revalidateRecipes();
+  const viewer = await getViewer();
 
-        return { success: true as const, data: null };
-      },
-      (error) => {
-        console.error("Error deleting recipe:", error);
+  return viewer ? deleteRecipeAs(viewer, id) : signInRequired("delete this recipe");
+}
 
-        return { success: false as const, error: error.message };
-      },
-    );
+export async function toggleFavorite(
+  id: string,
+  isFavorite: boolean,
+): Promise<ActionResult<FavoriteState>> {
+  const viewer = await getViewer();
 
-  return actionResult;
+  return viewer ? setFavorite(viewer, id, isFavorite) : signInRequired("keep favorites");
+}
+
+export async function markAsCooked(id: string): Promise<ActionResult<CookState>> {
+  const viewer = await getViewer();
+
+  return viewer ? recordCook(id) : signInRequired("record a cook");
+}
+
+/** The signed-in member's favorite recipe IDs, for hearts on cached pages. Empty for visitors. */
+export async function getMyFavoriteIds(): Promise<readonly string[]> {
+  const viewer = await getViewer();
+
+  if (!viewer) {
+    return [];
+  }
+
+  try {
+    const favorites = await prisma.favorite.findMany({
+      where: { userId: viewer.id },
+      select: { recipeId: true },
+    });
+
+    return favorites.map((favorite) => favorite.recipeId);
+  } catch (error) {
+    console.error("Error loading favorites:", error);
+
+    return [];
+  }
 }

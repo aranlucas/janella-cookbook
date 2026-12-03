@@ -94,7 +94,8 @@ const API_SCHEMA = {
           },
           favorite: {
             type: "boolean",
-            description: "Filter to only show favorites when true",
+            description:
+              "When true, only the signed-in member's favorites. Requires a session cookie (401 otherwise).",
           },
           maxTime: {
             type: "number",
@@ -171,7 +172,8 @@ const API_SCHEMA = {
             tags: { type: "string[]", description: "Filter by tag slugs" },
             isFavorite: {
               type: "boolean",
-              description: "Filter to favorites only",
+              description:
+                "Only the signed-in member's favorites. Requires a session cookie (401 otherwise).",
             },
           },
         },
@@ -245,7 +247,11 @@ const API_SCHEMA = {
       imageUrl: { type: "string | null" },
       notes: { type: "string | null" },
       rating: { type: "number | null", description: "1-5 rating" },
-      isFavorite: { type: "boolean", default: false },
+      createdBy: {
+        type: "{ id: string; name: string } | null",
+        description:
+          "The member who shared the recipe. Null for recipes saved before accounts existed or added through MCP.",
+      },
       cookCount: {
         type: "number",
         default: 0,

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useCompletion } from "@ai-sdk/react";
 import { Streamdown } from "streamdown";
 import { Button } from "@/components/ui/button";
@@ -9,9 +11,12 @@ import type { RecipeWithRelations } from "@/types/recipe";
 
 interface NutritionFactsProps {
   readonly recipe: RecipeWithRelations;
+  /** Estimates spend model quota, so only members can request one. */
+  readonly signedIn: boolean;
 }
 
-export function NutritionFacts({ recipe }: NutritionFactsProps) {
+export function NutritionFacts({ recipe, signedIn }: NutritionFactsProps) {
+  const pathname = usePathname();
   const [hasGenerated, setHasGenerated] = useState(false);
 
   const { completion, isLoading, complete, error } = useCompletion({
@@ -35,7 +40,7 @@ export function NutritionFacts({ recipe }: NutritionFactsProps) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <h2 className="font-display text-2xl font-semibold">Nutrition</h2>
-        {!hasGenerated && !isLoading && (
+        {signedIn && !hasGenerated && !isLoading && (
           <Button
             onClick={() => void handleGenerate()}
             variant="outline"
@@ -84,7 +89,19 @@ export function NutritionFacts({ recipe }: NutritionFactsProps) {
 
       {!hasGenerated && !isLoading && !completion && (
         <p className="text-base text-muted-foreground">
-          Get an AI estimate of calories, protein, carbs, and fat per serving.
+          {signedIn ? (
+            "Get an AI estimate of calories, protein, carbs, and fat per serving."
+          ) : (
+            <>
+              <Link
+                href={`/sign-in?next=${encodeURIComponent(pathname)}`}
+                className="font-medium text-foreground underline decoration-primary/40 underline-offset-4 transition-colors hover:text-primary"
+              >
+                Sign in
+              </Link>{" "}
+              to get an AI estimate of calories, protein, carbs, and fat per serving.
+            </>
+          )}
         </p>
       )}
     </div>

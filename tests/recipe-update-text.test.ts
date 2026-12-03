@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { afterEach, expect, test, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { updateRecipe } from "@/lib/actions";
-import { makeRecipe } from "./fixtures/recipe";
+import { updateRecipeAs } from "@/lib/recipe-service";
+import { cook, makeRecipe } from "./fixtures/recipe";
 
 // Next hooks require a live request; their frozen ESM namespaces cannot be spied on.
 // oxlint-disable-next-line anti-slop/no-module-mocking -- framework request hooks have no injectable test boundary
@@ -30,7 +30,7 @@ function setupUpdate() {
 test("an emptied cuisine is stored as null, not an empty category", async () => {
   const update = setupUpdate();
 
-  const result = await updateRecipe("recipe", { cuisine: "  ", notes: "" });
+  const result = await updateRecipeAs(cook, "recipe", { cuisine: "  ", notes: "" });
 
   expect(result.success).toBe(true);
   expect(update.mock.calls[0]?.[0].data).toMatchObject({ cuisine: null, notes: null });
@@ -39,7 +39,7 @@ test("an emptied cuisine is stored as null, not an empty category", async () => 
 test("submitted text is trimmed and omitted fields are preserved", async () => {
   const update = setupUpdate();
 
-  await updateRecipe("recipe", { cuisine: " Thai " });
+  await updateRecipeAs(cook, "recipe", { cuisine: " Thai " });
 
   const data = update.mock.calls[0]?.[0].data;
 

@@ -1,4 +1,7 @@
 import { test, expect } from "@playwright/test";
+import { MEMBER } from "./support/member";
+
+test.use({ storageState: MEMBER.state });
 
 test("chat accepts step metadata and keeps the answer and composer usable @isolated", async ({
   page,

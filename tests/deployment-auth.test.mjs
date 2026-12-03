@@ -46,7 +46,7 @@ afterEach(async () => {
   );
 });
 
-test("protected recipe page becomes accessible using a cookie, without forwarding the secret", async () => {
+test("the protected cookbook becomes accessible using a cookie, without forwarding the secret", async () => {
   /** @type {Array<{ url: string | undefined, bypass: string | string[] | undefined }>} */
   const seen = [];
 
@@ -59,9 +59,9 @@ test("protected recipe page becomes accessible using a cookie, without forwardin
         location: "/",
         "set-cookie": "_vercel_jwt=test-session; Path=/; HttpOnly",
       });
-    } else if (req.url === "/recipes/new" && req.headers.cookie === "_vercel_jwt=test-session") {
+    } else if (req.url === "/about" && req.headers.cookie === "_vercel_jwt=test-session") {
       res.writeHead(200, { "content-type": "text/html" });
-      res.write("<h1>Add a Recipe</h1>");
+      res.write("<h1>About the kitchen</h1>");
     } else {
       res.writeHead(302, { location: "/login" });
     }
@@ -73,7 +73,7 @@ test("protected recipe page becomes accessible using a cookie, without forwardin
   expect(state.cookies[0].value).toBe("test-session");
   expect(seen).toEqual([
     { url: "/", bypass: "test-secret" },
-    { url: "/recipes/new", bypass: undefined },
+    { url: "/about", bypass: undefined },
   ]);
 });
 
@@ -92,7 +92,7 @@ test("authentication never follows a redirect to another origin", async () => {
 
   const externalURL = await server((_req, res) => {
     externalRequests++;
-    res.end("<h1>Add a Recipe</h1>");
+    res.end("<h1>About the kitchen</h1>");
   });
 
   const baseURL = await server((_req, res) => {

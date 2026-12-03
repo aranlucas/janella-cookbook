@@ -1,6 +1,9 @@
 import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
 
+const SESSION_SECRET_HELP =
+  "Set BETTER_AUTH_SECRET to at least 32 random characters (openssl rand -base64 32)";
+
 export const env = createEnv({
   server: {
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -18,10 +21,19 @@ export const env = createEnv({
     // Every supported family has its own versioned index. Keep the legacy option for staged rollback.
     FREELLM_EMBEDDING_MODEL: z.enum(["bge-m3", "embeddinggemma-300m"]).default("bge-m3"),
     MCP_API_TOKEN: z.string().min(1).optional(),
+    // Signs account sessions. Local development and tests fall back to a fixed value in lib/auth.ts.
+    BETTER_AUTH_SECRET:
+      process.env.NODE_ENV === "production"
+        ? z.string(SESSION_SECRET_HELP).min(32, SESSION_SECRET_HELP)
+        : z.string().min(32, SESSION_SECRET_HELP).optional(),
+    // Canonical origin for sign-in, for hosts lib/auth.ts cannot work out by itself.
+    BETTER_AUTH_URL: z.url().optional(),
     SITE_URL: z.string().trim().min(1).optional(),
     APP_URL: z.string().trim().min(1).optional(),
     RAILWAY_PUBLIC_DOMAIN: z.string().trim().min(1).optional(),
     VERCEL_URL: z.string().trim().min(1).optional(),
+    VERCEL_BRANCH_URL: z.string().trim().min(1).optional(),
+    VERCEL_PROJECT_PRODUCTION_URL: z.string().trim().min(1).optional(),
   },
   client: {
     NEXT_PUBLIC_SITE_URL: z.string().trim().min(1).optional(),
@@ -37,10 +49,14 @@ export const env = createEnv({
     FREELLM_RECIPE_MODEL: process.env.FREELLM_RECIPE_MODEL,
     FREELLM_EMBEDDING_MODEL: process.env.FREELLM_EMBEDDING_MODEL,
     MCP_API_TOKEN: process.env.MCP_API_TOKEN,
+    BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
+    BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
     SITE_URL: process.env.SITE_URL,
     APP_URL: process.env.APP_URL,
     RAILWAY_PUBLIC_DOMAIN: process.env.RAILWAY_PUBLIC_DOMAIN,
     VERCEL_URL: process.env.VERCEL_URL,
+    VERCEL_BRANCH_URL: process.env.VERCEL_BRANCH_URL,
+    VERCEL_PROJECT_PRODUCTION_URL: process.env.VERCEL_PROJECT_PRODUCTION_URL,
     NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   },

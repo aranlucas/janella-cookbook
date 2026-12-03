@@ -111,7 +111,6 @@ export const recipeListSchema = z.object({
   course: z.enum(courseValues).optional(),
   difficulty: z.enum(difficultyValues).optional(),
   tag: z.string().trim().min(1).max(100).optional().describe("Tag slug"),
-  isFavorite: z.boolean().optional(),
   maxTime: z.number().int().min(0).max(10000).optional().describe("Maximum total time in minutes"),
 });
 
@@ -212,3 +211,54 @@ export const recipeDraftSchema = recipeInputSchema.extend({
   ingredients: z.array(ingredientSchema.extend({ name: z.string() })),
   instructions: z.array(instructionSchema.extend({ text: z.string() })),
 });
+
+export const signInSchema = z.object({
+  email: z.string().trim().min(1, "Enter your email").email("Enter a valid email address"),
+  password: z.string().min(1, "Enter your password"),
+});
+
+export type SignInSchema = z.infer<typeof signInSchema>;
+
+const passwordSchema = z
+  .string()
+  .min(8, "Use at least 8 characters")
+  .max(128, "Use 128 characters or fewer");
+
+export const displayNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Enter the name to show on your recipes")
+  .max(60, "Use 60 characters or fewer");
+
+export const signUpSchema = z.object({
+  name: displayNameSchema,
+  email: z.string().trim().min(1, "Enter your email").email("Enter a valid email address"),
+  password: passwordSchema,
+});
+
+export type SignUpSchema = z.infer<typeof signUpSchema>;
+
+export const profileSchema = z.object({ name: displayNameSchema });
+
+export type ProfileSchema = z.infer<typeof profileSchema>;
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Enter your current password"),
+  newPassword: passwordSchema,
+});
+
+export type ChangePasswordSchema = z.infer<typeof changePasswordSchema>;
+
+/**
+ * Where to send a member after signing in. Only same-site paths are followed, so a crafted
+ * sign-in link cannot forward someone to another site.
+ */
+// Control characters are refused too: browsers strip tabs and newlines, so "/\t/host" reads as "//host".
+const returnPathSchema = z
+  .string()
+  .regex(/^\/(?!\/)[^\\\p{Cc}]*$/u)
+  .catch("/");
+
+export function safeReturnPath(value: string | readonly string[] | undefined): string {
+  return returnPathSchema.parse(value);
+}

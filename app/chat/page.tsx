@@ -2,6 +2,10 @@ import { ChatInterface } from "@/components/chatbot/chat-interface";
 import { Header } from "@/components/layout/header";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { MessageSquare } from "lucide-react";
+import { EmptyState } from "@/components/layout/page-state";
+import { ButtonLink } from "@/components/recipe/button-link";
+import { getViewer } from "@/lib/session";
 import { createPageMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = createPageMetadata({
@@ -28,6 +32,41 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
 
   const recipeContext =
     params.recipe && params.title ? { slug: params.recipe, title: params.title } : undefined;
+
+  // The assistant spends model quota and reaches grocery tools, so it is for members.
+  if (!(await getViewer())) {
+    const query = new URLSearchParams(
+      recipeContext ? { recipe: recipeContext.slug, title: recipeContext.title } : {},
+    ).toString();
+
+    const next = encodeURIComponent(query ? `/chat?${query}` : "/chat");
+
+    return (
+      <div className="flex min-h-dvh flex-col bg-background">
+        <Header />
+        <main className="container flex flex-1 items-center justify-center py-10">
+          <EmptyState
+            icon={MessageSquare}
+            title="The kitchen assistant is for members"
+            description="Sign in to ask cooking questions, plan meals and order groceries. Every recipe stays open to read without an account."
+            actionHref={`/sign-in?next=${next}`}
+            actionLabel="Sign in"
+            action={
+              <ButtonLink
+                href={`/sign-up?next=${next}`}
+                variant="outline"
+                size="lg"
+                className="px-5"
+              >
+                Create an account
+              </ButtonLink>
+            }
+            className="w-full max-w-2xl"
+          />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-dvh flex-col bg-background">

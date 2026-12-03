@@ -6,7 +6,8 @@ import { MCPOAuthProvider, AuthRequiredError } from "@/lib/mcp-oauth";
 import { headers } from "next/headers";
 import { chatModel } from "@/lib/ai";
 import { apiError, apiValidationError } from "@/lib/api-response";
-import { thrownValueSchema, toAppError, ValidationError } from "@/lib/errors";
+import { SignInRequiredError, thrownValueSchema, toAppError, ValidationError } from "@/lib/errors";
+import { getViewer } from "@/lib/session";
 
 const MCP_SERVER_URL = "https://ai-meal-planner-mcp.aranlucas.workers.dev/mcp";
 
@@ -30,6 +31,11 @@ async function getBaseUrl(): Promise<string> {
 }
 
 export async function POST(request: Request) {
+  // The assistant spends model quota and reaches grocery tools, so it is for members only.
+  if (!(await getViewer(request.headers))) {
+    return apiError(new SignInRequiredError("Sign in to use the kitchen assistant."));
+  }
+
   const bodyResult = await ResultAsync.fromPromise(
     request.json(),
     () => new ValidationError("Invalid JSON in request body"),

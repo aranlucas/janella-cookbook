@@ -35,9 +35,10 @@ const recipe = {
   imageUrl: null,
   notes: null,
   rating: null,
-  isFavorite: false,
   cookCount: 0,
   lastCooked: null,
+  createdById: "member-1",
+  createdBy: { id: "member-1", name: "Ana" },
   createdAt: timestamp,
   updatedAt: timestamp,
   searchText: "internal search projection",
@@ -78,9 +79,9 @@ const summary = {
   cuisine: recipe.cuisine,
   course: recipe.course,
   difficulty: recipe.difficulty,
-  isFavorite: recipe.isFavorite,
   rating: recipe.rating,
   tags: [],
+  createdBy: recipe.createdBy,
 } satisfies RecipeSummary;
 
 const input = {
@@ -138,7 +139,6 @@ test("listing passes validated filters to the shared query service and returns p
     course: "DINNER",
     difficulty: "EASY",
     tag: "vegetarian",
-    isFavorite: false,
     maxTime: 0,
     limit: 5,
     offset: 10,
@@ -165,6 +165,7 @@ test("get_recipe returns ordered content and keeps internal fields private", asy
       ingredients: recipe.ingredients,
       instructions: recipe.instructions,
       createdAt: timestamp.toISOString(),
+      sharedBy: "Ana",
     },
   });
 

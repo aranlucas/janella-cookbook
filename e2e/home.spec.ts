@@ -8,7 +8,7 @@ test.describe("Home page", () => {
 
     // Core branding
     await expect(page.locator("h1")).toContainText("Kitchen");
-    await expect(main.getByText("Good food,")).toBeVisible();
+    await expect(main.getByText("A cookbook everyone writes.")).toBeVisible();
 
     // Search bar is present
     await expect(
@@ -30,10 +30,14 @@ test.describe("Home page", () => {
     );
   });
 
-  test("displays the Recent Recipes section", async ({ page }) => {
+  test("displays the newest recipes and invites visitors to join", async ({ page }) => {
     await page.goto("/");
 
-    await expect(page.getByRole("heading", { name: "Recent Recipes" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Freshly shared" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "The table is open." })).toBeVisible();
+    await expect(
+      page.locator("main").getByRole("link", { name: "Create an account" }),
+    ).toHaveAttribute("href", "/sign-up");
   });
 
   test("header has navigation links", async ({ page }) => {

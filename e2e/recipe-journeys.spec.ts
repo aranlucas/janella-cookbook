@@ -1,4 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
+import { MEMBER } from "./support/member";
+
+test.use({ storageState: MEMBER.state });
 
 interface RecipeTimes {
   readonly prep: string;

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Toaster } from "@/components/ui/sonner";
 import { SessionProvider } from "@/components/providers/session-provider";
+import { MemberProvider } from "@/components/providers/member-provider";
 import { createPageMetadata } from "@/lib/metadata";
 import "./globals.css";
 
@@ -28,19 +29,21 @@ type RootLayoutProps = Readonly<{ readonly children: React.ReactNode }>;
 
 export const metadata: Metadata = {
   ...createPageMetadata({
-    title: "Cookbook - Your Personal Recipe Collection",
+    title: "Janella's Kitchen - A cookbook everyone writes",
     description:
-      "A modern cookbook app to collect, organize, and discover recipes with intelligent semantic search.",
+      "An open recipe library. Read and cook from every recipe, then sign in to share your own.",
     path: "/",
   }),
-  keywords: ["cookbook", "recipes", "cooking", "meal planning", "food"],
+  keywords: ["cookbook", "recipes", "cooking", "community recipes", "food"],
 };
 
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="en" className={`${fraunces.variable} ${outfit.variable}`}>
       <body className="font-sans antialiased">
-        <SessionProvider>{children}</SessionProvider>
+        <MemberProvider>
+          <SessionProvider>{children}</SessionProvider>
+        </MemberProvider>
         <Toaster />
       </body>
     </html>

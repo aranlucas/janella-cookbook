@@ -91,7 +91,7 @@ function PhotoSource({ file, photoUrl, pending, selectPhoto, removePhoto }: Phot
       >
         <ImagePlus className="mx-auto mbe-3 size-8 text-primary" />
         <p className="font-display text-2xl font-semibold">
-          Bring a written recipe into your cookbook
+          Bring a written recipe into the library
         </p>
         <p className="mx-auto mbs-2 max-w-md text-sm text-muted-foreground">
           Drop a recipe card, cookbook page or screenshot here. JPEG, PNG or WebP, up to 4 MB.
@@ -449,12 +449,12 @@ function RecipeReview({ preview, photoUrl, onBack }: RecipeReviewProps) {
       </Button>
       <div>
         <h2 ref={heading} tabIndex={-1} className="font-serif text-2xl">
-          {preview.existing ? "Review your re-import" : "Make it yours"}
+          {preview.existing ? "Review your re-import" : "Check it before you share"}
         </h2>
         <p className="mbs-2 text-sm text-muted-foreground">
           {preview.existing
             ? "Check the freshly imported quantities and steps. Saving will update your existing recipe."
-            : "Check quantities and steps before saving. Nothing has been saved yet."}
+            : "Check quantities and steps before saving. Nothing is shared until you save."}
         </p>
         {preview.existing && (
           <Link
@@ -463,6 +463,18 @@ function RecipeReview({ preview, photoUrl, onBack }: RecipeReviewProps) {
           >
             Open saved recipe
           </Link>
+        )}
+        {preview.alreadyShared && (
+          <p role="status" className="mbs-3 rounded-lg border border-border bg-card p-3 text-sm">
+            {preview.alreadyShared.sharedBy
+              ? `${preview.alreadyShared.sharedBy} already shared this recipe`
+              : "This recipe is already in the library"}
+            :{" "}
+            <Link href={`/recipe/${preview.alreadyShared.slug}`} className="font-medium underline">
+              {preview.alreadyShared.title}
+            </Link>
+            . Saving adds your own version alongside it.
+          </p>
         )}
       </div>
       <div className={photoUrl ? "grid items-start gap-6 lg:intake-grid" : ""}>

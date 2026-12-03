@@ -21,7 +21,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 
   return createPageMetadata({
     title: query ? `"${query}" - Search | Cookbook` : "Search | Cookbook",
-    description: "Search your recipe collection.",
+    description: "Search every recipe in the library.",
     path: `/search${querySuffix}`,
   });
 }

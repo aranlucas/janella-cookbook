@@ -68,8 +68,10 @@ function buildFilterConditions(filters: SearchFilters): Prisma.Sql[] {
     conditions.push(Prisma.sql`r."totalTime" <= ${maxTime}`);
   }
 
-  if (filters.isFavorite !== undefined) {
-    conditions.push(Prisma.sql`r."isFavorite" = ${filters.isFavorite}`);
+  if (filters.favoritedBy) {
+    conditions.push(
+      Prisma.sql`EXISTS (SELECT 1 FROM "Favorite" f WHERE f."recipeId" = r.id AND f."userId" = ${filters.favoritedBy})`,
+    );
   }
 
   return conditions;
@@ -204,7 +206,7 @@ async function keywordSearchImpl(
     ...(filters.course?.length ? [{ course: { in: [...filters.course] } }] : []),
     ...(filters.difficulty?.length ? [{ difficulty: { in: [...filters.difficulty] } }] : []),
     ...(filters.maxTime ? [{ totalTime: { lte: filters.maxTime } }] : []),
-    ...(filters.isFavorite !== undefined ? [{ isFavorite: filters.isFavorite }] : []),
+    ...(filters.favoritedBy ? [{ favoritedBy: { some: { userId: filters.favoritedBy } } }] : []),
   ];
 
   const where: Prisma.RecipeWhereInput =

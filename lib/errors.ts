@@ -14,6 +14,10 @@ export { ExternalApiError } from "./app-errors/external-api-error";
 
 export { DatabaseError } from "./app-errors/database-error";
 
+export { SignInRequiredError } from "./app-errors/sign-in-required-error";
+
+export { ForbiddenError } from "./app-errors/forbidden-error";
+
 export { DatabaseUnavailableError };
 
 /**
