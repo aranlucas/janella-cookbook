@@ -20,7 +20,7 @@ An open recipe library: anyone can read and cook from it, and anyone can create 
 
 ## Run locally
 
-You need the Node.js version in `.nvmrc`, the pnpm version pinned in `package.json`, and PostgreSQL with the pgvector extension.
+You need the Node.js version in `.node-version`, the pnpm version pinned in `package.json`, and PostgreSQL with the pgvector extension.
 
 ```sh
 pnpm install

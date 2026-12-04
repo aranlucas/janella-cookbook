@@ -30,14 +30,15 @@ An expired session during a save returns an error in place and keeps the draft; 
 
 Accounts use [Better Auth](https://better-auth.com) with email and password. Users and sessions are stored in the app's own PostgreSQL database; there is no outside identity service.
 
-| Variable             | When                                    | Value                                                                                                                        |
-| -------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `BETTER_AUTH_SECRET` | Required to build and run in production | At least 32 random characters: `openssl rand -base64 32`. Set it for Production and Preview. Changing it signs everyone out. |
-| `BETTER_AUTH_URL`    | Optional                                | The canonical origin, for a host the app cannot work out. Leave unset on Vercel and locally.                                 |
+| Variable             | When                      | Value                                                                                                                               |
+| -------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`       | Required to build and run | PostgreSQL connection URL. Give Vercel Preview and Production separate pgvector databases.                                          |
+| `BETTER_AUTH_SECRET` | Preview and Production    | Generate a separate secret for each environment with `openssl rand -base64 32`. Changing it signs everyone out in that environment. |
+| `BETTER_AUTH_URL`    | Optional                  | The canonical origin, for a host the app cannot work out. Leave unset on Vercel and locally.                                        |
 
 Without `BETTER_AUTH_URL`, sign-in accepts requests only from the deployment's own hosts (`VERCEL_PROJECT_PRODUCTION_URL`, `VERCEL_BRANCH_URL`, `VERCEL_URL`, `RAILWAY_PUBLIC_DOMAIN`), or from localhost when none of those is set. A custom domain that is not the Vercel production domain needs `BETTER_AUTH_URL`.
 
-The tables come from the `open_library_accounts` migration. Apply it with `pnpm db:migrate:deploy`. It only adds tables and one nullable column.
+Run `pnpm db:migrate:deploy` with `DATABASE_URL` set to the target database before deploying. The `open_library_accounts` migration adds the account tables and one nullable column.
 
 ## Admins
 

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { MEMBER } from "./support/member";
 
@@ -27,7 +28,7 @@ async function saveManualRecipe(page: Page, title: string, times?: RecipeTimes) 
 }
 
 test("save, reopen and alphabetically browse matching recipes @isolated", async ({ page }) => {
-  const marker = `journey${Date.now()}`;
+  const marker = `journey${randomBytes(8).toString("hex")}`;
 
   await saveManualRecipe(page, `Zebra ${marker}`);
   await expect(page.getByText("Toast gently.", { exact: true })).toBeVisible();
@@ -43,7 +44,7 @@ test("save, reopen and alphabetically browse matching recipes @isolated", async 
 test("cleared preparation time stays cleared after editing and reopening @isolated", async ({
   page,
 }) => {
-  const title = `Timing journey${Date.now()}`;
+  const title = `Timing ${randomBytes(8).toString("hex")}`;
   await saveManualRecipe(page, title, { prep: "10", cook: "20" });
   const editPath = `${new URL(page.url()).pathname}/edit`;
 
