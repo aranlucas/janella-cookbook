@@ -1,12 +1,11 @@
 import type { CallToolResult, McpServer } from "@modelcontextprotocol/server";
 import type { z } from "zod";
-import { createRecipe } from "@/lib/actions";
+import { saveRecipe, type ActionResult } from "@/lib/recipe-service";
 import { RecipeNotFoundError, thrownValueSchema, toAppError } from "@/lib/errors";
 import { getRecipeBySlug, listRecipes } from "@/lib/recipe-queries";
 import { mcpAddRecipeSchema, mcpGetRecipeSchema, mcpListRecipesSchema } from "@/lib/validations";
 import type { JsonObject } from "@/types/json";
 import type { RecipeList, RecipeSummary } from "@/lib/recipe-queries";
-import type { ActionResult } from "@/lib/actions";
 import type { RecipeInput, RecipeWithRelations } from "@/types/recipe";
 
 export interface RecipeMcpServices {
@@ -27,7 +26,8 @@ type ReadonlyMcpAddRecipeInput = Readonly<
 >;
 
 const recipeMcpServices: Readonly<RecipeMcpServices> = {
-  createRecipe,
+  // The bearer token authenticates the cookbook service, not a member: no byline.
+  createRecipe: (input, saveKey) => saveRecipe(input, saveKey, null),
   getRecipeBySlug,
   listRecipes,
 };
@@ -56,7 +56,7 @@ function publicRecipe(recipe: RecipeWithRelations) {
     images: recipe.images,
     notes: recipe.notes,
     rating: recipe.rating,
-    isFavorite: recipe.isFavorite,
+    sharedBy: recipe.createdBy?.name ?? null,
     cookCount: recipe.cookCount,
     lastCooked: recipe.lastCooked?.toISOString() ?? null,
     createdAt: recipe.createdAt.toISOString(),

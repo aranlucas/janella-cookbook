@@ -1,8 +1,17 @@
 import type { Prisma } from "@prisma/client";
 
 export type RecipeFixture = Prisma.RecipeGetPayload<{
-  include: { ingredients: true; instructions: true; tags: true; images: true };
+  include: {
+    ingredients: true;
+    instructions: true;
+    tags: true;
+    images: true;
+    createdBy: { select: { id: true; name: true } };
+  };
 }>;
+
+/** A signed-in member, as lib/session.ts hands one to the recipe service. */
+export const cook = { id: "cook", name: "Ana", role: "member" } as const;
 
 export function makeRecipe(overrides: Partial<RecipeFixture> = {}): RecipeFixture {
   return {
@@ -26,9 +35,10 @@ export function makeRecipe(overrides: Partial<RecipeFixture> = {}): RecipeFixtur
     searchText: "Soup intermediate",
     notes: null,
     rating: null,
-    isFavorite: false,
     cookCount: 0,
     lastCooked: null,
+    createdById: cook.id,
+    createdBy: { id: cook.id, name: cook.name },
     ingredients: [],
     instructions: [],
     tags: [],

@@ -10,6 +10,7 @@ export default defineConfig({
   workers: process.env.CI ? 4 : undefined,
   reporter: process.env.CI ? "github" : "html",
   timeout: process.env.CI ? 60_000 : 30_000,
+  globalSetup: "./e2e/support/member-setup.ts",
 
   use: {
     baseURL,

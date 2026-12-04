@@ -1,32 +1,29 @@
 import { Suspense } from "react";
 import { Heart } from "lucide-react";
-import { prisma } from "@/lib/prisma";
+import { listRecipes } from "@/lib/recipe-queries";
 import { RecipeGrid } from "@/components/recipe/recipe-grid";
 import { AppLayout } from "@/components/layout/app-layout";
 import { ButtonLink } from "@/components/recipe/button-link";
 import { EmptyState, RecipeGridSkeleton } from "@/components/layout/page-state";
+import { getViewer } from "@/lib/session";
 import type { RecipeWithRelations } from "@/types/recipe";
 import type { Metadata } from "next";
 import { createPageMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = createPageMetadata({
-  title: "Your Favorites | Cookbook",
-  description: "A curated list of your most loved dishes.",
+  title: "Your Favorites | Janella's Kitchen",
+  description: "The recipes you have favorited, kept with your account.",
   path: "/favorites",
 });
 
-export const revalidate = 86400;
+// Favorites belong to the signed-in member, so this page is never cached.
+export const dynamic = "force-dynamic";
 
-async function getFavoriteRecipes(): Promise<RecipeWithRelations[]> {
+async function getFavoriteRecipes(userId: string): Promise<readonly RecipeWithRelations[]> {
   try {
-    const recipes = await prisma.recipe.findMany({
-      where: { isFavorite: true },
-      include: {
-        ingredients: { orderBy: { sortOrder: "asc" } },
-        instructions: { orderBy: { sortOrder: "asc" } },
-        tags: true,
-        images: true,
-      },
+    const { recipes } = await listRecipes({
+      favoritedBy: userId,
+      limit: 100,
       orderBy: { title: "asc" },
     });
 
@@ -38,44 +35,42 @@ async function getFavoriteRecipes(): Promise<RecipeWithRelations[]> {
   }
 }
 
-async function RecipeList() {
-  const recipes = await getFavoriteRecipes();
+async function FavoritesList() {
+  const viewer = await getViewer();
+
+  if (!viewer) {
+    return (
+      <EmptyState
+        icon={Heart}
+        title="Your favorites live with your account"
+        description="Sign in to keep a list of the recipes you love. It is yours alone; other cooks keep their own."
+        actionHref="/sign-in?next=%2Ffavorites"
+        actionLabel="Sign in"
+        action={
+          <ButtonLink
+            href="/sign-up?next=%2Ffavorites"
+            variant="outline"
+            size="lg"
+            className="px-5"
+          >
+            Create an account
+          </ButtonLink>
+        }
+      />
+    );
+  }
+
+  const recipes = await getFavoriteRecipes(viewer.id);
 
   if (recipes.length === 0) {
     return (
       <EmptyState
         icon={Heart}
         title="No favorites yet"
-        description="Mark recipes as favorites to save them here for quick access."
+        description="Open a recipe and press Favorite to keep it here."
         actionHref="/recipes"
         actionLabel="Browse Recipes"
       />
-    );
-  }
-
-  if (recipes.length <= 3) {
-    return (
-      <div className="flex flex-col gap-6">
-        <div className="rounded-2xl border border-border/45 bg-card/60 p-4 sm:p-6">
-          <RecipeGrid recipes={recipes} />
-        </div>
-        <div className="rounded-2xl border border-border/45 bg-card/65 p-5 text-center sm:p-6">
-          <h2 className="font-serif text-2xl font-semibold text-foreground">
-            Keep Building This List
-          </h2>
-          <p className="mx-auto mbs-2 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            Explore more recipes and tap the heart to grow this list into your go-to lineup.
-          </p>
-          <div className="mbs-4 flex flex-wrap justify-center gap-2.5">
-            <ButtonLink href="/recipes" variant="outline">
-              Browse All Recipes
-            </ButtonLink>
-            <ButtonLink href="/recipes?sort=quick" variant="default">
-              Find Quick Dinners
-            </ButtonLink>
-          </div>
-        </div>
-      </div>
     );
   }
 
@@ -91,10 +86,10 @@ export default function FavoritesPage() {
         { label: "Your Favorites", active: true },
       ]}
       title="Your Favorites"
-      description="A curated list of your most loved dishes."
+      description="The recipes you keep coming back to."
     >
       <Suspense fallback={<RecipeGridSkeleton count={4} />}>
-        <RecipeList />
+        <FavoritesList />
       </Suspense>
     </AppLayout>
   );

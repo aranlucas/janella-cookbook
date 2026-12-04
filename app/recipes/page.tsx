@@ -49,7 +49,7 @@ export async function generateMetadata({ searchParams }: RecipesPageProps): Prom
   const description = category
     ? `Browsing all ${category.toLowerCase()} recipes.`
     : q
-      ? `Search results for "${q}" in your recipe collection.`
+      ? `Search results for "${q}" in the library.`
       : "Explore the complete collection of tried and true favorites.";
 
   const query = new URLSearchParams();

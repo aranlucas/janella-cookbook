@@ -1,17 +1,19 @@
 import { AppLayout } from "@/components/layout/app-layout";
+import { ButtonLink } from "@/components/recipe/button-link";
 import type { Metadata } from "next";
 import { createPageMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = createPageMetadata({
   title: "About | Cookbook",
-  description: "Learn more about Janella and the story behind this cookbook.",
+  description: "Janella's Kitchen is a cookbook everyone writes. Here is how it works.",
   path: "/about",
 });
 
-const PHILOSOPHY = [
-  "Fresh ingredients are the heart of every dish.",
-  "Recipes are meant to be shared and adapted.",
-  "Cooking is an act of care for yourself and others.",
+const HOUSE_RULES = [
+  "Everyone can read, search and cook from every recipe.",
+  "Anyone with an account can share a recipe.",
+  "A recipe is edited and removed only by the cook who shared it.",
+  "Favorites are private. Each cook keeps their own list.",
 ];
 
 export default function AboutPage() {
@@ -26,23 +28,30 @@ export default function AboutPage() {
       <div className="grid gap-10 lg:grid-cols-12 lg:gap-16">
         <div className="lg:col-span-7">
           <h1 className="font-display text-5xl leading-display font-semibold text-foreground sm:text-6xl lg:text-7xl">
-            About the cook
+            About the kitchen
           </h1>
           <div className="mbs-6 flex max-w-prose flex-col gap-5 text-lg leading-relaxed text-muted-foreground">
             <p>
-              Welcome to Janella&apos;s Kitchen. This digital cookbook is a labor of love, designed
-              to organize and share the recipes that have brought joy to my family and friends over
-              the years.
+              Janella&apos;s Kitchen began as one cook&apos;s collection: the recipes that brought
+              joy to her family and friends, kept in one place so they would not be lost.
             </p>
             <p>
-              From simple weeknight dinners to elaborate holiday feasts, every recipe here has a
-              story. I believe that cooking shouldn&apos;t be complicated. It should be about good
-              ingredients, clear instructions, and the pleasure of sharing a meal.
+              Good recipes travel, though. They get passed across tables, copied onto cards and
+              changed a little by every cook who makes them. So the cookbook is now open. Anyone can
+              read it, and anyone who signs in can add the dishes their own table asks for again.
             </p>
             <p>
-              I hope this collection inspires you to get into the kitchen and create something
-              delicious.
+              Every recipe carries the name of the cook who shared it. Bring one in from a link, a
+              photo of a recipe card, or your own notes, check it over, and it joins the library.
             </p>
+          </div>
+          <div className="mbs-7 flex flex-wrap gap-2.5">
+            <ButtonLink href="/recipes/new" size="lg" className="px-5">
+              Share a recipe
+            </ButtonLink>
+            <ButtonLink href="/recipes" variant="outline" size="lg" className="px-5">
+              Browse the library
+            </ButtonLink>
           </div>
         </div>
 
@@ -55,9 +64,9 @@ export default function AboutPage() {
           </figure>
 
           <div>
-            <h2 className="font-display text-2xl font-semibold">Philosophy</h2>
+            <h2 className="font-display text-2xl font-semibold">How the library works</h2>
             <ul className="mbs-3 flex flex-col">
-              {PHILOSOPHY.map((belief) => (
+              {HOUSE_RULES.map((belief) => (
                 <li
                   key={belief}
                   className="flex gap-3 border-be border-border/70 py-3 text-base text-foreground last:border-be-0"

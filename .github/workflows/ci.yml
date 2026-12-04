@@ -35,6 +35,8 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/janella?schema=public
+      # A throwaway signing secret; the production build refuses to run without one.
+      BETTER_AUTH_SECRET: ci-build-signing-secret-not-used-anywhere-else
       NODE_ENV: test
       RUN_EMBEDDING_DB_TESTS: "1"
       RUN_EMBEDDING_CONCURRENCY_TESTS: "1"

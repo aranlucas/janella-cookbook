@@ -1,0 +1,129 @@
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { BookOpen } from "lucide-react";
+import { AppLayout } from "@/components/layout/app-layout";
+import { EmptyState } from "@/components/layout/page-state";
+import { MemberAvatar } from "@/components/member/member-avatar";
+import { PaginationControls } from "@/components/recipe/pagination-controls";
+import { RecipeGrid } from "@/components/recipe/recipe-grid";
+import { createPageMetadata } from "@/lib/metadata";
+import { prisma } from "@/lib/prisma";
+import { RECIPES_PER_PAGE } from "@/lib/recipe-browse";
+import { listRecipes } from "@/lib/recipe-queries";
+import { getViewer } from "@/lib/session";
+
+// New recipes must appear on their cook's page as soon as they are shared.
+export const dynamic = "force-dynamic";
+
+interface PageProps {
+  readonly params: Promise<{ readonly id: string }>;
+  readonly searchParams: Promise<{ readonly page?: string }>;
+}
+
+const joined = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" });
+
+// Only the public profile: a member's email never leaves the server.
+async function getCook(id: string) {
+  try {
+    return await prisma.user.findUnique({
+      where: { id },
+      select: { id: true, name: true, createdAt: true },
+    });
+  } catch (error) {
+    console.error("Error fetching cook:", error);
+
+    return null;
+  }
+}
+
+async function getCookRecipes(cookId: string, page: number) {
+  try {
+    return await listRecipes({
+      createdById: cookId,
+      limit: RECIPES_PER_PAGE,
+      offset: (page - 1) * RECIPES_PER_PAGE,
+    });
+  } catch (error) {
+    console.error("Error fetching a cook's recipes:", error);
+
+    return { recipes: [], total: 0 };
+  }
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { id } = await params;
+  const cook = await getCook(id);
+
+  return createPageMetadata({
+    title: cook ? `Recipes from ${cook.name} | Janella's Kitchen` : "Cook Not Found | Cookbook",
+    description: cook ? `Every recipe ${cook.name} has shared with the library.` : undefined,
+    path: `/cooks/${id}`,
+    noIndex: !cook,
+  });
+}
+
+export default async function CookPage({ params, searchParams }: PageProps) {
+  const [{ id }, { page }] = await Promise.all([params, searchParams]);
+  const cook = await getCook(id);
+
+  if (!cook) {
+    notFound();
+  }
+
+  const currentPage = Math.max(1, Math.floor(Number(page)) || 1);
+
+  const [viewer, { recipes, total }] = await Promise.all([
+    getViewer(),
+    getCookRecipes(cook.id, currentPage),
+  ]);
+
+  const isSelf = viewer?.id === cook.id;
+
+  return (
+    <AppLayout customContent>
+      <section className="border-be border-border/70 pbs-6 pbe-7 sm:pbs-8 sm:pbe-9">
+        <div className="container flex items-center gap-4 sm:gap-6">
+          <MemberAvatar name={cook.name} className="size-16 text-3xl sm:size-24 sm:text-5xl" />
+          <div className="min-w-0">
+            <h1 className="font-display text-4xl leading-display font-semibold text-balance text-foreground sm:text-6xl">
+              {isSelf ? "Your recipes" : cook.name}
+            </h1>
+            <p className="mbs-2 text-base text-muted-foreground sm:text-lg">
+              {total} {total === 1 ? "recipe" : "recipes"} shared, cooking here since{" "}
+              <time dateTime={cook.createdAt.toISOString()}>{joined.format(cook.createdAt)}</time>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="container py-6 sm:py-8">
+        {recipes.length > 0 ? (
+          <>
+            <RecipeGrid recipes={recipes} hideByline />
+            <PaginationControls
+              currentPage={currentPage}
+              totalPages={Math.ceil(total / RECIPES_PER_PAGE)}
+              baseUrl={`/cooks/${cook.id}`}
+            />
+          </>
+        ) : isSelf ? (
+          <EmptyState
+            icon={BookOpen}
+            title="You have not shared a recipe yet"
+            description="Bring one in from a link, a photo, or your own notes. It appears here and in the library under your name."
+            actionHref="/recipes/new"
+            actionLabel="Share a recipe"
+          />
+        ) : (
+          <EmptyState
+            icon={BookOpen}
+            title="No recipes shared yet"
+            description={`${cook.name} has not shared a recipe yet.`}
+            actionHref="/recipes"
+            actionLabel="Browse the library"
+          />
+        )}
+      </section>
+    </AppLayout>
+  );
+}

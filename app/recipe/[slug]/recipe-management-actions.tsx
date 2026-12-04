@@ -18,13 +18,15 @@ import type { RecipeWithRelations } from "@/types/recipe";
 
 interface RecipeManagementActionsProps {
   readonly recipe: RecipeWithRelations;
+  /** Editing, re-importing and deleting are for the cook who shared the recipe, and admins. */
+  readonly canManage: boolean;
 }
 
 function printPage() {
   window.print();
 }
 
-export function RecipeManagementActions({ recipe }: RecipeManagementActionsProps) {
+export function RecipeManagementActions({ recipe, canManage }: RecipeManagementActionsProps) {
   const router = useRouter();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [isDeleting, startDeleteTransition] = useTransition();
@@ -47,17 +49,19 @@ export function RecipeManagementActions({ recipe }: RecipeManagementActionsProps
   return (
     <>
       <div className="flex items-center gap-1">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => router.push(`/recipe/${recipe.slug}/edit`)}
-          className="size-9 text-muted-foreground hover:bg-accent/10 hover:text-foreground"
-        >
-          <Pencil className="size-4" />
-          <span className="sr-only">Edit recipe</span>
-        </Button>
+        {canManage && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => router.push(`/recipe/${recipe.slug}/edit`)}
+            className="size-9 text-muted-foreground hover:bg-accent/10 hover:text-foreground"
+          >
+            <Pencil className="size-4" />
+            <span className="sr-only">Edit recipe</span>
+          </Button>
+        )}
 
-        {recipe.sourceUrl && (
+        {canManage && recipe.sourceUrl && (
           <Button
             variant="ghost"
             size="icon"
@@ -81,15 +85,17 @@ export function RecipeManagementActions({ recipe }: RecipeManagementActionsProps
           <span className="sr-only">Print recipe</span>
         </Button>
 
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setDeleteDialogOpen(true)}
-          className="size-9 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-        >
-          <Trash2 className="size-4" />
-          <span className="sr-only">Delete recipe</span>
-        </Button>
+        {canManage && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setDeleteDialogOpen(true)}
+            className="size-9 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+          >
+            <Trash2 className="size-4" />
+            <span className="sr-only">Delete recipe</span>
+          </Button>
+        )}
       </div>
 
       {/* Delete Confirmation Dialog */}
@@ -99,8 +105,8 @@ export function RecipeManagementActions({ recipe }: RecipeManagementActionsProps
             <DialogTitle className="font-serif text-2xl">Delete Recipe?</DialogTitle>
             <DialogDescription className="pbs-2 text-base">
               Are you sure you want to delete{" "}
-              <span className="font-semibold">&quot;{recipe.title}&quot;</span>? This action cannot
-              be undone.
+              <span className="font-semibold">&quot;{recipe.title}&quot;</span>? It is removed from
+              the library for everyone. This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0">

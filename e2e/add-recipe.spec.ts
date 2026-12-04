@@ -1,11 +1,15 @@
 import { test, expect } from "@playwright/test";
+import { MEMBER } from "./support/member";
 
-test.describe("Recipe intake", () => {
+// Sharing needs an account, and live checks never create one, so intake runs isolated.
+test.use({ storageState: MEMBER.state });
+
+test.describe("Recipe intake @isolated", () => {
   test("offers all sources and preserves manual drafts across source changes and reloads", async ({
     page,
   }) => {
     await page.goto("/recipes/new");
-    await expect(page.getByRole("heading", { name: "Add a Recipe" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Share a Recipe" })).toBeVisible();
     await Promise.all(
       [/Link Website/, /Photo Recipe/, /Text Paste/, /Manual Write/].map((name) =>
         expect(page.getByRole("button", { name })).toBeVisible(),
@@ -20,7 +24,7 @@ test.describe("Recipe intake", () => {
     await page.getByRole("button", { name: /Manual Write/ }).click();
     await expect(page.getByLabel("Recipe Title")).toHaveValue("My saved draft");
   });
-  test("saves a manual recipe without optional times and reopens persisted content @isolated", async ({
+  test("saves a manual recipe without optional times and reopens persisted content", async ({
     page,
   }) => {
     const title = `QA Recipe ${Date.now()}`;
@@ -62,7 +66,7 @@ test.describe("Recipe intake", () => {
   });
 });
 
-test("intake remains usable on a narrow screen", async ({ page }) => {
+test("intake remains usable on a narrow screen @isolated", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/recipes/new");
   await [/Link Website/, /Photo Recipe/, /Text Paste/, /Manual Write/].reduce(

@@ -41,6 +41,8 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/janella_e2e?schema=public
+      # A throwaway signing secret for the isolated app; production builds refuse to start without one.
+      BETTER_AUTH_SECRET: isolated-e2e-signing-secret-not-used-anywhere-else
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

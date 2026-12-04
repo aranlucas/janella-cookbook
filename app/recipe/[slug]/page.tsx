@@ -10,7 +10,11 @@ import { RecipeManagementActions } from "./recipe-management-actions";
 import { RecipeImage } from "@/components/ui/recipe-image";
 import { BreadcrumbNav } from "@/components/layout/breadcrumb-nav";
 import { AppLayout } from "@/components/layout/app-layout";
+import { MemberAvatar } from "@/components/member/member-avatar";
 import { createPageMetadata } from "@/lib/metadata";
+import { canManageRecipe } from "@/lib/permissions";
+import { prisma } from "@/lib/prisma";
+import { getViewer } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import type { RecipeWithRelations } from "@/types/recipe";
 import type { Metadata } from "next";
@@ -55,6 +59,23 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   });
 }
 
+const sharedOn = new Intl.DateTimeFormat("en", { dateStyle: "long", timeZone: "UTC" });
+
+async function isFavoritedBy(userId: string, recipeId: string): Promise<boolean> {
+  try {
+    const favorite = await prisma.favorite.findUnique({
+      where: { userId_recipeId: { userId, recipeId } },
+      select: { recipeId: true },
+    });
+
+    return favorite !== null;
+  } catch (error) {
+    console.error("Error reading favorite:", error);
+
+    return false;
+  }
+}
+
 function getHostname(url: string | null): string | null {
   if (!url) {
     return null;
@@ -76,6 +97,8 @@ export default async function RecipePage({ params }: PageProps) {
   }
 
   const sourceHost = getHostname(recipe.sourceUrl);
+  const viewer = await getViewer();
+  const isFavorite = viewer ? await isFavoritedBy(viewer.id, recipe.id) : false;
 
   return (
     <AppLayout customContent>
@@ -90,7 +113,7 @@ export default async function RecipePage({ params }: PageProps) {
           ]}
           className="min-w-0 [&_[data-slot=breadcrumb-list]]:text-sm"
         />
-        <RecipeManagementActions recipe={recipe} />
+        <RecipeManagementActions recipe={recipe} canManage={canManageRecipe(viewer, recipe)} />
       </div>
 
       {/* Recipe header */}
@@ -128,6 +151,29 @@ export default async function RecipePage({ params }: PageProps) {
             </p>
           )}
 
+          <p className="mbs-4 flex items-center gap-2.5 text-sm text-muted-foreground">
+            {recipe.createdBy ? (
+              <>
+                <MemberAvatar name={recipe.createdBy.name} className="size-8 text-sm" />
+                <span>
+                  Shared by{" "}
+                  <Link
+                    href={`/cooks/${recipe.createdBy.id}`}
+                    className="font-medium text-foreground underline decoration-primary/40 underline-offset-4 transition-colors hover:text-primary"
+                  >
+                    {recipe.createdBy.name}
+                  </Link>{" "}
+                  on{" "}
+                  <time dateTime={recipe.createdAt.toISOString()}>
+                    {sharedOn.format(recipe.createdAt)}
+                  </time>
+                </span>
+              </>
+            ) : (
+              <span>From the kitchen&apos;s original collection</span>
+            )}
+          </p>
+
           <RecipeMeta
             className="mbs-5"
             prepTime={recipe.prepTime}
@@ -158,7 +204,11 @@ export default async function RecipePage({ params }: PageProps) {
 
           {/* Stays within thumb reach on phones while scrolling the recipe */}
           <div className="no-print sticky inset-be-3 z-30 mbs-6 rounded-2xl border border-border/70 bg-background/95 p-2 shadow-lg backdrop-blur sm:static sm:border-none sm:bg-transparent sm:p-0 sm:shadow-none">
-            <RecipeEngagementActions recipe={recipe} />
+            <RecipeEngagementActions
+              recipe={recipe}
+              initialFavorite={isFavorite}
+              signedIn={viewer !== null}
+            />
           </div>
         </div>
       </section>
@@ -213,7 +263,7 @@ export default async function RecipePage({ params }: PageProps) {
             )}
 
             <div className="no-print border-bs border-border/70 pbs-8">
-              <NutritionFacts recipe={recipe} />
+              <NutritionFacts recipe={recipe} signedIn={viewer !== null} />
             </div>
           </div>
         </div>

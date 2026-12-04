@@ -8,6 +8,7 @@ import { Logo } from "./logo";
 import { NavLink } from "./nav-link";
 import { AddRecipeButton } from "./add-recipe-button";
 import { MobileNav } from "./mobile-nav";
+import { UserMenu } from "./user-menu";
 import { ShoppingListDrawer } from "@/components/shopping/shopping-list-drawer";
 
 const navItems = [
@@ -35,11 +36,14 @@ export function Header() {
         <div className="ms-auto flex items-center gap-1.5 sm:gap-2">
           <ShoppingListDrawer />
 
-          {/* Chat shortcut for screens without the full nav */}
+          {/* Chat shortcut for tablets. Phones reach chat from the menu, leaving room for the account. */}
           <Link
             href="/chat"
             aria-label="AI Chat Assistant"
-            className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "size-9 lg:hidden")}
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "icon" }),
+              "hidden size-9 sm:inline-flex lg:hidden",
+            )}
           >
             <MessageSquare className="size-5" />
           </Link>
@@ -51,6 +55,8 @@ export function Header() {
           <div className="hidden sm:block">
             <AddRecipeButton variant="desktop" />
           </div>
+
+          <UserMenu />
 
           <MobileNav navItems={navItems} />
         </div>

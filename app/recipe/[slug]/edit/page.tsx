@@ -1,4 +1,8 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { Lock } from "lucide-react";
+import { EmptyState } from "@/components/layout/page-state";
+import { canManageRecipe } from "@/lib/permissions";
+import { getViewer } from "@/lib/session";
 import { getRecipeBySlug } from "@/lib/recipe-queries";
 import { ManualRecipeForm } from "@/components/forms/manual-recipe-form";
 import { AppLayout } from "@/components/layout/app-layout";
@@ -51,6 +55,38 @@ export default async function EditRecipePage({ params }: PageProps) {
 
   if (!recipe) {
     notFound();
+  }
+
+  const viewer = await getViewer();
+
+  if (!viewer) {
+    redirect(`/sign-in?next=${encodeURIComponent(`/recipe/${recipe.slug}/edit`)}`);
+  }
+
+  if (!canManageRecipe(viewer, recipe)) {
+    return (
+      <AppLayout
+        contentMaxWidth="4xl"
+        breadcrumbs={[
+          { label: "Home", href: "/" },
+          { label: "Recipes", href: "/recipes" },
+          { label: recipe.title, href: `/recipe/${recipe.slug}` },
+          { label: "Edit", active: true },
+        ]}
+      >
+        <EmptyState
+          icon={Lock}
+          title="This recipe is not yours to edit"
+          description={
+            recipe.createdBy
+              ? `${recipe.createdBy.name} shared this recipe, so only they can change it. You can still cook it, favorite it, or share your own version.`
+              : "This recipe is part of the kitchen's original collection. You can still cook it, favorite it, or share your own version."
+          }
+          actionHref={`/recipe/${recipe.slug}`}
+          actionLabel="Back to the recipe"
+        />
+      </AppLayout>
+    );
   }
 
   return (

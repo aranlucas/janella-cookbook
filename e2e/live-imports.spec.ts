@@ -1,5 +1,8 @@
 import { test, expect } from "@playwright/test";
 import sharp from "sharp";
+import { MEMBER } from "./support/member";
+
+test.use({ storageState: MEMBER.state });
 
 test.describe("Live provider imports", () => {
   test.skip(

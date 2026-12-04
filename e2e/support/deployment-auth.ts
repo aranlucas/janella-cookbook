@@ -40,10 +40,11 @@ export async function deploymentSession(baseURL: string, secret: string | undefi
       },
       maxRedirects: 0,
     });
-    const response = await client.get("/recipes/new", { maxRedirects: 0 });
+    // A page every visitor may read. The intake now needs an account, which live checks never create.
+    const response = await client.get("/about", { maxRedirects: 0 });
 
-    if (response.status() !== 200 || !(await response.text()).includes("Add a Recipe")) {
-      throw new Error("Deployment authentication failed: the recipe page is not accessible.");
+    if (response.status() !== 200 || !(await response.text()).includes("About the kitchen")) {
+      throw new Error("Deployment authentication failed: the cookbook is not accessible.");
     }
 
     return await client.storageState();
@@ -51,7 +52,7 @@ export async function deploymentSession(baseURL: string, secret: string | undefi
     // Playwright request errors can include credential/cookie headers in their
     // call log. Keep failure output actionable without publishing those values.
     throw new Error(
-      "Deployment authentication failed: check the URL, CI credential and recipe page.",
+      "Deployment authentication failed: check the URL, CI credential and about page.",
     );
   } finally {
     await client.dispose();

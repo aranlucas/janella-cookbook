@@ -1,5 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { z } from "zod";
+import { MEMBER } from "./support/member";
+
+test.use({ storageState: MEMBER.state });
 
 const recipeListResponseSchema = z.object({
   data: z.array(z.looseObject({ title: z.string() })),
@@ -8,7 +11,6 @@ const recipeListResponseSchema = z.object({
 const recipeDetailResponseSchema = z.object({
   data: z.object({
     cookCount: z.number(),
-    isFavorite: z.boolean(),
     searchText: z.string(),
   }),
 });
@@ -85,7 +87,6 @@ test("a saved recipe survives retries and supports search, favorites, cooking an
   );
 
   expect(persisted.data.cookCount).toBe(1);
-  expect(persisted.data.isFavorite).toBe(true);
   expect(persisted.data.searchText).toContain(ingredient);
   expect(errors).toEqual([]);
 });

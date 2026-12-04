@@ -16,7 +16,7 @@
  *     timeRange: { min, max } - Range of totalTime values
  *     counts: {
  *       total: number - Total recipe count
- *       favorites: number - Number of favorited recipes
+ *       favorites: number - Recipes at least one member has favorited
  *       byCourse: Record<Course, number>
  *       byDifficulty: Record<Difficulty, number>
  *     }
@@ -76,7 +76,7 @@ export function GET() {
 
       prisma.recipe.count(),
 
-      prisma.recipe.count({ where: { isFavorite: true } }),
+      prisma.recipe.count({ where: { favoritedBy: { some: {} } } }),
 
       prisma.recipe.groupBy({
         by: ["course"],

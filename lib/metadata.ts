@@ -3,10 +3,10 @@ import { env } from "./env";
 
 const SITE_NAME = "Janella Cookbook";
 
-const DEFAULT_TITLE = "Cookbook - Your Personal Recipe Collection";
+const DEFAULT_TITLE = "Janella's Kitchen - A cookbook everyone writes";
 
 const DEFAULT_DESCRIPTION =
-  "A modern cookbook app to collect, organize, and discover recipes with intelligent semantic search.";
+  "An open recipe library. Read and cook from every recipe, then sign in to share your own.";
 
 const DEFAULT_OG_IMAGE = "/opengraph-image";
 

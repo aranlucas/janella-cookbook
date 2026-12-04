@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { afterEach, expect, test, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { updateRecipe } from "@/lib/actions";
-import { makeRecipe } from "./fixtures/recipe";
+import { updateRecipeAs } from "@/lib/recipe-service";
+import { cook, makeRecipe } from "./fixtures/recipe";
 
 // Next hooks require a live request; their frozen ESM namespaces cannot be spied on.
 // oxlint-disable-next-line anti-slop/no-module-mocking -- framework request hooks have no injectable test boundary
@@ -23,7 +23,7 @@ function setupTiming() {
 }
 
 interface TimingCase {
-  readonly input: Parameters<typeof updateRecipe>[1];
+  readonly input: Parameters<typeof updateRecipeAs>[2];
   readonly totalTime: number | null | undefined;
 }
 
@@ -37,7 +37,7 @@ const cases: readonly TimingCase[] = [
 
 test.each(cases)("timing update $input writes total $totalTime", async ({ input, totalTime }) => {
   const update = setupTiming();
-  const result = await updateRecipe("recipe", input);
+  const result = await updateRecipeAs(cook, "recipe", input);
 
   expect(result.success).toBe(true);
   expect(update).toHaveBeenCalledOnce();

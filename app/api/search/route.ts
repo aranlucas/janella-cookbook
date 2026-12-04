@@ -13,7 +13,7 @@
  *     difficulty?: Difficulty[] - Filter by difficulties
  *     maxTime?: number - Maximum total time in minutes
  *     tags?: string[] - Filter by tag slugs
- *     isFavorite?: boolean - Filter to favorites only
+ *     isFavorite?: boolean - Only the signed-in member's favorites (401 without a session)
  *   }
  *   limit?: number (default: 20, max: 100)
  *   offset?: number (default: 0)
@@ -36,7 +36,8 @@ import type { NextRequest } from "next/server";
 import { ok, err, ResultAsync } from "neverthrow";
 import { hybridSearch } from "@/lib/search";
 import { apiSuccess, apiError, apiValidationError } from "@/lib/api-response";
-import { thrownValueSchema, ValidationError } from "@/lib/errors";
+import { SignInRequiredError, thrownValueSchema, ValidationError } from "@/lib/errors";
+import { getViewer } from "@/lib/session";
 import { searchRequestSchema } from "@/lib/validations";
 
 export function POST(request: NextRequest) {
@@ -61,8 +62,20 @@ export function POST(request: NextRequest) {
             ),
           );
     })
+    .andThen(({ filters, ...search }) => {
+      const { isFavorite, ...rest } = filters ?? {};
+
+      // Favorites belong to a member, so this filter needs to know who is asking.
+      return isFavorite
+        ? ResultAsync.fromSafePromise(getViewer(request.headers)).andThen((viewer) =>
+            viewer
+              ? ok({ ...search, filters: { ...rest, favoritedBy: viewer.id } })
+              : err(new SignInRequiredError("Sign in to search your favorites.")),
+          )
+        : ok({ ...search, filters: rest });
+    })
     .andThen(({ query, filters, limit = 20, offset = 0 }) =>
-      hybridSearch(query, filters ?? {}, limit, offset).map(({ results, total }) => {
+      hybridSearch(query, filters, limit, offset).map(({ results, total }) => {
         // Generate suggested filters based on results
         const suggestedFilters: string[] = [];
 

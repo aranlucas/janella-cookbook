@@ -11,7 +11,7 @@ export const SORT_OPTIONS = [
   { value: "newest", label: "Newest" },
   { value: "title", label: "A-Z" },
   { value: "quick", label: "Quickest" },
-  { value: "favorites", label: "Favorites First" },
+  { value: "popular", label: "Most Cooked" },
 ] as const;
 
 export type SortOption = (typeof SORT_OPTIONS)[number]["value"];
@@ -42,7 +42,7 @@ const orderBySort: Readonly<
   newest: { createdAt: "desc" },
   title: { title: "asc" },
   quick: { totalTime: "asc" },
-  favorites: [{ isFavorite: "desc" }, { updatedAt: "desc" }],
+  popular: [{ cookCount: "desc" }, { updatedAt: "desc" }],
 };
 
 function sortRecipesInMemory(
@@ -57,12 +57,12 @@ function sortRecipesInMemory(
         return b.createdAt.getTime() - a.createdAt.getTime();
       case "quick":
         return (a.totalTime ?? Number.MAX_SAFE_INTEGER) - (b.totalTime ?? Number.MAX_SAFE_INTEGER);
-      case "favorites":
-        if (a.isFavorite === b.isFavorite) {
+      case "popular":
+        if (a.cookCount === b.cookCount) {
           return b.updatedAt.getTime() - a.updatedAt.getTime();
         }
 
-        return a.isFavorite ? -1 : 1;
+        return b.cookCount - a.cookCount;
 
       case "title": {
         return a.title.localeCompare(b.title);

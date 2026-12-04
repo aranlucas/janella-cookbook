@@ -19,17 +19,35 @@ import {
   youtubeImportSchema,
   type RecipeInputSchema,
 } from "@/lib/validations";
-import type { ActionResult } from "@/lib/actions";
+import type { ActionResult } from "@/lib/recipe-service";
+import { canManageRecipe } from "@/lib/permissions";
+import { getViewer } from "@/lib/session";
 import type { RecipeWithRelations } from "@/types/recipe";
 import type { JsonValue } from "@/types/json";
 
 export interface ImportPreview {
   id: string;
   draft: RecipeInputSchema;
+  /** The viewer's own saved recipe from this source; saving the review updates it. */
   existing: RecipeWithRelations | null;
+  /** Another cook already shared this source; saving adds a separate version. */
+  alreadyShared?: { slug: string; title: string; sharedBy: string | null } | null;
 }
 
+const SIGN_IN_TO_IMPORT = {
+  success: false as const,
+  error: "Sign in to bring in a recipe. Your input is still here.",
+  code: "SIGN_IN_REQUIRED" as const,
+};
+
+// Reading a source fetches remote pages and spends model quota, so it is for members only.
 export async function previewRecipe(form: FormData): Promise<ActionResult<ImportPreview>> {
+  const viewer = await getViewer();
+
+  if (!viewer) {
+    return SIGN_IN_TO_IMPORT;
+  }
+
   try {
     const source = form.get("source");
     const content = form.get("content");
@@ -117,14 +135,29 @@ export async function previewRecipe(form: FormData): Promise<ActionResult<Import
       };
     }
 
-    const existing = sourceUrl
-      ? await prisma.recipe.findFirst({
+    // Prefer a copy the viewer can update; otherwise point at the copy someone else shared.
+    const saved = sourceUrl
+      ? await prisma.recipe.findMany({
           where: { sourceUrl },
           include: recipeRelations,
+          orderBy: { createdAt: "asc" },
         })
-      : null;
+      : [];
 
-    return { success: true, data: { id: randomUUID(), draft: validated.data, existing } };
+    const existing = saved.find((recipe) => canManageRecipe(viewer, recipe)) ?? null;
+    const other = existing ? undefined : saved[0];
+
+    return {
+      success: true,
+      data: {
+        id: randomUUID(),
+        draft: validated.data,
+        existing,
+        alreadyShared: other
+          ? { slug: other.slug, title: other.title, sharedBy: other.createdBy?.name ?? null }
+          : null,
+      },
+    };
   } catch (error) {
     console.error("Recipe preview failed:", error);
 
@@ -150,6 +183,12 @@ export async function restoreRecipePreview(value: JsonValue): Promise<ActionResu
     return { success: false, error: "That draft could not be restored. Choose its source again." };
   }
 
+  const viewer = await getViewer();
+
+  if (!viewer) {
+    return SIGN_IN_TO_IMPORT;
+  }
+
   try {
     const existing = saved.data.existingId
       ? await prisma.recipe.findUnique({
@@ -160,6 +199,10 @@ export async function restoreRecipePreview(value: JsonValue): Promise<ActionResu
 
     if (saved.data.existingId && !existing) {
       return { success: false, error: "The recipe being updated no longer exists." };
+    }
+
+    if (existing && !canManageRecipe(viewer, existing)) {
+      return { success: false, error: "That draft updates a recipe you can no longer edit." };
     }
 
     if (existing && saved.data.expectedUpdatedAt) {

@@ -45,14 +45,21 @@ model Recipe {
 
   notes      String?
   rating     Int? // 1-5
-  isFavorite Boolean   @default(false)
+  // Pre-account shared flag. Kept in the table for docs/accounts.md; favorites now live in Favorite.
+  isFavorite Boolean   @default(false) @ignore
   cookCount  Int       @default(0)
   lastCooked DateTime?
+
+  // Null for recipes saved before accounts existed and for recipes added through MCP.
+  createdById String?
+  createdBy   User?      @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  favoritedBy Favorite[]
 
   @@index([slug])
   @@index([cuisine])
   @@index([course])
   @@index([isFavorite])
+  @@index([createdById])
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "Recipe_createdAt_id_idx")
 }
 
@@ -112,6 +119,95 @@ model RecipeImage {
   isPrimary Boolean @default(false)
 
   @@index([recipeId], map: "RecipeImage_recipeId_idx")
+}
+
+// Each member keeps their own favorites. Recipe.isFavorite is the pre-account flag, kept for migration.
+model Favorite {
+  userId    String
+  recipeId  String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipe    Recipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, recipeId])
+  @@index([recipeId])
+}
+
+// Account tables follow the Better Auth schema (lib/auth.ts). Regenerate with `pnpm dlx auth generate`.
+model User {
+  id            String     @id
+  name          String
+  email         String
+  emailVerified Boolean    @default(false)
+  image         String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  role          String?    @default("member")
+  sessions      Session[]
+  accounts      Account[]
+  recipes       Recipe[]
+  favorites     Favorite[]
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model RateLimit {
+  id          String @id
+  key         String
+  count       Int
+  lastRequest BigInt
+
+  @@unique([key])
+  @@map("rateLimit")
 }
 
 enum Difficulty {

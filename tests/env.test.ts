@@ -61,6 +61,29 @@ describe("application environment", () => {
     await expect(import("@/lib/env")).rejects.toThrow("Invalid environment variables");
   });
 
+  // A production app without its own signing secret would issue forgeable sessions.
+  test.each([[""], ["too-short"]])(
+    "production refuses to start with the session secret %j",
+    async (secret) => {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("BETTER_AUTH_SECRET", secret);
+
+      await expect(import("@/lib/env")).rejects.toThrow("Invalid environment variables");
+    },
+  );
+
+  test("production accepts a long session secret, and development needs none", async () => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "");
+
+    expect((await import("@/lib/env")).env.BETTER_AUTH_SECRET).toBeUndefined();
+
+    vi.resetModules();
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("BETTER_AUTH_SECRET", "a".repeat(32));
+
+    expect((await import("@/lib/env")).env.BETTER_AUTH_SECRET).toHaveLength(32);
+  });
+
   test("blocks server secrets on the client while exposing declared public values", async () => {
     vi.stubGlobal("window", {});
     vi.stubEnv("FREELLM_API_KEY", "synthetic-server-secret");

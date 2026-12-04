@@ -14,9 +14,10 @@ const linkGroups = [
   {
     heading: "Kitchen",
     links: [
-      { href: "/recipes/new", label: "Add a recipe" },
+      { href: "/recipes/new", label: "Share a recipe" },
+      { href: "/sign-up", label: "Create an account" },
       { href: "/chat", label: "AI Assistant" },
-      { href: "/about", label: "About Janella" },
+      { href: "/about", label: "About the kitchen" },
     ],
   },
 ] as const;
@@ -31,7 +32,7 @@ export function Footer() {
               Janella&apos;s Kitchen
             </h3>
             <p className="mbs-3 max-w-sm text-muted-foreground">
-              A personal collection of cherished recipes for home cooks. Good food, simply found.
+              A cookbook everyone writes. Free to read and cook from; sign in to share your own.
             </p>
           </div>
 

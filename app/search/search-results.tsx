@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Clock, Heart, UtensilsCrossed } from "lucide-react";
+import { Clock, UtensilsCrossed } from "lucide-react";
+import { FavoriteMark } from "@/components/recipe/favorite-mark";
 import { hybridSearch } from "@/lib/search";
 import { RecipeImage } from "@/components/ui/recipe-image";
 import { EmptyState } from "@/components/layout/page-state";
@@ -40,7 +41,7 @@ export async function SearchResults({ query }: SearchResultsProps) {
       <EmptyState
         icon={UtensilsCrossed}
         title="No recipes found"
-        description="Try different keywords or add some recipes to your collection."
+        description="Try different keywords, or share the recipe you were looking for."
       />
     );
   }
@@ -98,12 +99,8 @@ export async function SearchResults({ query }: SearchResultsProps) {
                     </span>
                   ) : null}
                   {recipe.cuisine && <span>{recipe.cuisine}</span>}
-                  {recipe.isFavorite && (
-                    <span className="inline-flex items-center gap-1 text-primary">
-                      <Heart className="size-3.5 fill-current" aria-hidden="true" />
-                      Favorite
-                    </span>
-                  )}
+                  {recipe.createdBy && <span>from {recipe.createdBy.name}</span>}
+                  <FavoriteMark recipeId={recipe.id} />
                 </div>
 
                 {extraHighlights(highlights, recipe).length > 0 && (

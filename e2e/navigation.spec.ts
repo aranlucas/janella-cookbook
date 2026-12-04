@@ -15,20 +15,20 @@ test.describe("Navigation", () => {
     const footer = page.locator("footer");
 
     // Navigate to About
-    await footer.getByRole("link", { name: "About Janella" }).click();
+    await footer.getByRole("link", { name: "About the kitchen" }).click();
     await expect(page).toHaveURL(/\/about/);
   });
 
-  test("New Recipe button navigates to add recipe page", async ({ page }) => {
+  // Reading is open; sharing needs an account. The visitor returns to the intake after signing in.
+  test("Share a recipe sends a visitor to sign in, keeping the destination", async ({ page }) => {
     await page.goto("/");
+    await page.locator("header").getByRole("link", { name: "Share a recipe" }).click();
 
-    // The "New Recipe" button (desktop variant)
-    const newRecipeLink = page.getByRole("link", { name: /New Recipe/i });
-
-    if (await newRecipeLink.isVisible()) {
-      await newRecipeLink.click();
-      await expect(page).toHaveURL(/\/recipes\/new/);
-    }
+    await expect(page).toHaveURL(/\/sign-in\?next=%2Frecipes%2Fnew$/);
+    await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+    await expect(
+      page.locator("main").getByRole("link", { name: "Create an account" }),
+    ).toHaveAttribute("href", "/sign-up?next=%2Frecipes%2Fnew");
   });
 
   test("quick tag on home navigates to recipes with query", async ({ page }) => {
@@ -45,7 +45,10 @@ test.describe("Navigation", () => {
       "/search",
       "/categories",
       "/favorites",
+      // A visitor is sent on to sign in.
       "/recipes/new",
+      "/sign-in",
+      "/sign-up",
       "/about",
       "/privacy",
       "/terms",

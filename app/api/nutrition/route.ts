@@ -3,7 +3,8 @@ import { z } from "zod";
 import { ResultAsync } from "neverthrow";
 import { model } from "@/lib/ai";
 import { apiError, apiValidationError } from "@/lib/api-response";
-import { ValidationError } from "@/lib/errors";
+import { SignInRequiredError, ValidationError } from "@/lib/errors";
+import { getViewer } from "@/lib/session";
 
 const nutritionRequestSchema = z.object({
   title: z.string(),
@@ -19,6 +20,11 @@ const nutritionRequestSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  // Estimates spend model quota, so they are for members only.
+  if (!(await getViewer(req.headers))) {
+    return apiError(new SignInRequiredError("Sign in to estimate nutrition."));
+  }
+
   const bodyResult = await ResultAsync.fromPromise(
     req.json(),
     () => new ValidationError("Invalid JSON in request body"),

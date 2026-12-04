@@ -5,20 +5,22 @@
 
 ![Janella Cookbook logo, an open recipe book with a whisk](public/logo-bg.png)
 
-A personal family cookbook: save the recipes you cook, import new ones, and find them again when someone asks “What should we make tonight?” Next.js on Vercel; PostgreSQL + pgvector and a [FreeLLMAPI](https://freellmapi-production-1175.up.railway.app) service on Railway.
+An open recipe library: anyone can read and cook from it, and anyone can create an account to share their own recipes. Save the recipes you cook, import new ones, and find them again when someone asks “What should we make tonight?” Next.js on Vercel; PostgreSQL + pgvector and a [FreeLLMAPI](https://freellmapi-production-1175.up.railway.app) service on Railway.
 
 ## Features
 
-- **Add recipes** by hand or import a website, YouTube video, pasted text or recipe-card photo. Imports open as an editable draft first.
-- **Recipe pages** hold ingredients, steps, times, notes, rating, favorite, a “made this” count and estimated nutrition.
-- **Browse and search** by course or cuisine, favorites, or keyword plus semantic search.
+- **Accounts for everyone.** Reading needs no account. Signing up (email and password) lets a cook share recipes, keep their own favorites and use the assistant. Each recipe is edited only by the cook who shared it. See [accounts and access](docs/accounts.md).
+- **Share recipes** by hand or import a website, YouTube video, pasted text or recipe-card photo. Imports open as an editable draft first.
+- **Recipe pages** hold ingredients, steps, times, notes, rating, who shared it, a “made this” count and estimated nutrition.
+- **Cook pages** (`/cooks/<id>`) list everything one member has shared.
+- **Browse and search** by course or cuisine, or keyword plus semantic search.
 - **Shopping list** filled from recipe pages. It lives in the browser tab (`sessionStorage`) and is gone when the tab closes.
-- **AI assistant** (`/chat`) for cooking help and grocery ordering. It signs in with OAuth (`lib/mcp-oauth.ts`, `app/callback`) to a separate meal-planner MCP service for store, pantry and cart tools. It cannot see your saved recipes.
+- **AI assistant** (`/chat`, members only) for cooking help and grocery ordering. It signs in with OAuth (`lib/mcp-oauth.ts`, `app/callback`) to a separate meal-planner MCP service for store, pantry and cart tools. It cannot see your saved recipes.
 - **MCP endpoint** (`/api/mcp`) so an assistant can list, read and add recipes.
 
 ## Run locally
 
-You need the Node.js version in `.nvmrc`, the pnpm version pinned in `package.json`, and PostgreSQL with the pgvector extension.
+You need the Node.js version in `.node-version`, the pnpm version pinned in `package.json`, and PostgreSQL with the pgvector extension.
 
 ```sh
 pnpm install
@@ -28,6 +30,8 @@ pnpm dev
 ```
 
 Open <https://janella-cookbook.localhost> ([Portless](https://github.com/vercel-labs/portless) may ask for `sudo` on first run).
+
+Accounts work locally without configuration. A production build needs `BETTER_AUTH_SECRET`; see [accounts and access](docs/accounts.md).
 
 AI features need `FREELLM_API_KEY` in `.env.local` (FreeLLMAPI → Keys → Unified API key). Without it, manual entry, structured website imports and keyword search still work. [.env.example](.env.example) lists every setting; [lib/env.ts](lib/env.ts) validates them.
 
@@ -48,11 +52,11 @@ Set `MCP_API_TOKEN` to a random secret (`openssl rand -hex 32`) and send it as `
 }
 ```
 
-| Tool           | What it does                                                                                                                                                                                                                                                |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list_recipes` | Returns summaries with slugs and recipe page paths. Supports keyword `query`, `cuisine`, `course`, `difficulty`, `tag` (slug), `isFavorite`, and `maxTime`. Pagination uses `limit` (default 20, maximum 100) and `offset`, with total count and `hasMore`. |
-| `get_recipe`   | Takes a `slug` and returns the full recipe, including ordered ingredients and instructions, tags, images, notes, and cooking history.                                                                                                                       |
-| `add_recipe`   | Saves a complete recipe using the app's validation, transaction, search indexing, and page refresh logic. Requires `title`, `ingredients`, and `instructions`; accepts optional recipe metadata and a `saveKey` UUID for retry protection.                  |
+| Tool           | What it does                                                                                                                                                                                                                                  |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_recipes` | Returns summaries with slugs and recipe page paths. Supports keyword `query`, `cuisine`, `course`, `difficulty`, `tag` (slug), and `maxTime`. Pagination uses `limit` (default 20, maximum 100) and `offset`, with total count and `hasMore`. |
+| `get_recipe`   | Takes a `slug` and returns the full recipe, including ordered ingredients and instructions, tags, images, notes, cooking history, and `sharedBy`.                                                                                             |
+| `add_recipe`   | Saves a complete recipe using the app's validation, transaction, search indexing, and page refresh logic. Requires `title`, `ingredients`, and `instructions`; accepts optional recipe metadata and a `saveKey` UUID for retry protection.    |
 
 Times are in minutes and array order sets ingredient and step order. Send a new `saveKey` UUID per recipe and reuse it only to retry the same save.
 
@@ -72,10 +76,11 @@ pnpm db:push
 RUN_EMBEDDING_DB_TESTS=1 RUN_EMBEDDING_CONCURRENCY_TESTS=1 pnpm test
 ```
 
-Browser tests write recipes, so use an **isolated development database**:
+Browser tests create accounts and write recipes, so use an **isolated development database**. The production build needs a session secret; any 32 characters will do for a local run:
 
 ```sh
 pnpm exec playwright install --with-deps --only-shell chromium
+export BETTER_AUTH_SECRET="$(openssl rand -base64 32)"
 pnpm build
 pnpm test:e2e    # Playwright, starts the built app
 ```
@@ -84,4 +89,4 @@ Live import tests need `LIVE_IMPORT_TESTS=1` and a FreeLLMAPI key. For deployed 
 
 ## Access boundary
 
-The app has no user accounts. Pages, REST routes (`/api/recipes`, `/api/search`, `/api/filters`, `/api/nutrition`, `/api/schema`, `/api/chat`) and the save, edit and delete actions are open to anyone who can reach the site. Only `/api/mcp` checks a token. Keep Vercel deployment protection on.
+Reading is public: pages and the read routes (`/api/recipes`, `/api/search`, `/api/filters`, `/api/schema`) need no account. Every write and every route that spends LLM quota (sharing and importing, edit, delete, favorites, the cooked count, `/api/chat`, `/api/nutrition`) needs a signed-in member, and a recipe is changed only by the cook who shared it or an admin. `/api/mcp` checks its own bearer token. The full rules, setup and known limits are in [accounts and access](docs/accounts.md).
