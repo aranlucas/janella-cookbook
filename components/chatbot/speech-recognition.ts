@@ -52,11 +52,12 @@ export interface SpeechRecognition extends EventTarget {
   abort: () => void;
 }
 
-declare global {
-  interface Window {
-    SpeechRecognition: new () => SpeechRecognition;
-    webkitSpeechRecognition: new () => SpeechRecognition;
-  }
+type SpeechRecognitionConstructor = new () => SpeechRecognition;
+
+// Browsers expose the Web Speech API under either name, or not at all.
+interface SpeechRecognitionWindow extends Window {
+  SpeechRecognition?: SpeechRecognitionConstructor;
+  webkitSpeechRecognition?: SpeechRecognitionConstructor;
 }
 
 // Use useSyncExternalStore for browser API detection (SSR-safe)
@@ -66,17 +67,19 @@ export function subscribe() {
 }
 
 export function getSnapshot(): boolean {
-  return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  return getSpeechRecognition() !== null;
 }
 
 export function getServerSnapshot(): boolean {
   return false; // Assume not supported during SSR
 }
 
-export function getSpeechRecognition(): (new () => SpeechRecognition) | null {
+export function getSpeechRecognition(): SpeechRecognitionConstructor | null {
   if (typeof window === "undefined") {
     return null;
   }
 
-  return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  const speechWindow: SpeechRecognitionWindow = window;
+
+  return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition ?? null;
 }
