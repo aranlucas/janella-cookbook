@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { listRecipes } from "@/lib/recipe-queries";
+import { listRecipes, type RecipeCardData } from "@/lib/recipe-queries";
 import { hybridSearch } from "@/lib/search";
 import { recipeCategorySchema, type RecipeCategoryFilter } from "@/lib/validations";
 import type { RecipeWithRelations } from "@/types/recipe";
@@ -28,7 +28,7 @@ export interface RecipeBrowseRequest {
 }
 
 export interface RecipeBrowseResult {
-  readonly recipes: readonly RecipeWithRelations[];
+  readonly recipes: readonly RecipeCardData[];
   readonly total: number;
 }
 
@@ -49,7 +49,7 @@ function sortRecipesInMemory(
   recipes: readonly RecipeWithRelations[],
   sort: SortOption,
 ): RecipeWithRelations[] {
-  return [...recipes].toSorted((a, b) => {
+  return recipes.toSorted((a, b) => {
     switch (sort) {
       case "recent":
         return b.updatedAt.getTime() - a.updatedAt.getTime();
@@ -72,6 +72,24 @@ function sortRecipesInMemory(
         return a.title.localeCompare(b.title);
     }
   });
+}
+
+// Hybrid search ranks full recipes. Keep only fields that can appear on the card.
+function searchCard(recipe: RecipeWithRelations): RecipeCardData {
+  const { id, slug, title, description, totalTime, cuisine, difficulty, imageUrl, createdBy } =
+    recipe;
+
+  return {
+    id,
+    slug,
+    title,
+    description,
+    totalTime,
+    cuisine,
+    difficulty,
+    imageUrl,
+    createdBy: createdBy ? { name: createdBy.name } : null,
+  };
 }
 
 // Free-text queries use hybrid relevance search; category links are structured
@@ -98,7 +116,7 @@ export async function browseRecipes({
         recipes: sortRecipesInMemory(
           searchResult.value.results.map((r) => r.recipe),
           sort,
-        ),
+        ).map(searchCard),
         total: searchResult.value.total,
       };
     }
@@ -115,12 +133,15 @@ export async function browseRecipes({
       categoryFilter = parsed.data;
     }
 
-    return await listRecipes({
-      ...categoryFilter,
-      orderBy: orderBySort[sort],
-      limit: RECIPES_PER_PAGE,
-      offset,
-    });
+    return await listRecipes(
+      {
+        ...categoryFilter,
+        orderBy: orderBySort[sort],
+        limit: RECIPES_PER_PAGE,
+        offset,
+      },
+      "card",
+    );
   } catch (error) {
     console.error("Error fetching recipes:", error);
 

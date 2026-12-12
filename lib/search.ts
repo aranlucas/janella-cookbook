@@ -303,8 +303,14 @@ async function hybridSearchImpl(
   if (semanticResult.isErr()) {
     console.error("Semantic search failed, using keyword only:", semanticResult.error);
 
-    // The candidate query starts at zero and overfetches for fusion.
-    // Use the public fallback to honor the requested page instead.
+    // Reuse the ranked candidates only if they cover the requested keyword page.
+    const { results, total } = keywordResult.value;
+
+    if (offset + limit <= results.length || results.length === total) {
+      return { results: results.slice(offset, offset + limit), total };
+    }
+
+    // Deeper pages still need a query with the caller's original offset.
     throw semanticResult.error;
   }
 

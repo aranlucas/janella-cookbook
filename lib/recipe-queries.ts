@@ -12,6 +12,21 @@ export const recipeRelations = {
   createdBy: { select: { id: true, name: true } },
 } as const satisfies Prisma.RecipeInclude;
 
+// RecipeGrid is a client component. Passing the full row would serialize every step and ingredient.
+export const recipeCardSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  description: true,
+  totalTime: true,
+  cuisine: true,
+  difficulty: true,
+  imageUrl: true,
+  createdBy: { select: { name: true } },
+} satisfies Prisma.RecipeSelect;
+
+export type RecipeCardData = Prisma.RecipeGetPayload<{ select: typeof recipeCardSelect }>;
+
 const recipeSummarySelect = {
   id: true,
   slug: true,
@@ -56,6 +71,10 @@ export interface RecipeList<T> {
 // The app and MCP use identical filters and pagination, with different projections.
 export function listRecipes(
   options: Readonly<RecipeListOptions>,
+  view: "card",
+): Promise<RecipeList<RecipeCardData>>;
+export function listRecipes(
+  options: Readonly<RecipeListOptions>,
   view: "summary",
 ): Promise<RecipeList<RecipeSummary>>;
 export function listRecipes(
@@ -63,8 +82,8 @@ export function listRecipes(
 ): Promise<RecipeList<RecipeWithRelations>>;
 export async function listRecipes(
   options: Readonly<RecipeListOptions> = {},
-  view?: "summary",
-): Promise<RecipeList<RecipeSummary> | RecipeList<RecipeWithRelations>> {
+  view?: "summary" | "card",
+): Promise<RecipeList<RecipeSummary | RecipeWithRelations | RecipeCardData>> {
   const { limit = 20, offset = 0 } = options;
   const where: Prisma.RecipeWhereInput = {};
 
@@ -116,16 +135,27 @@ export async function listRecipes(
     orderBy,
   };
 
-  const [recipes, total] = await Promise.all([
-    view === "summary"
-      ? prisma.recipe.findMany({ ...query, select: recipeSummarySelect })
-      : prisma.recipe.findMany({ ...query, include: recipeRelations }),
-    prisma.recipe.count({ where }),
-  ]);
+  function readPage() {
+    if (view === "card") {
+      return prisma.recipe.findMany({ ...query, select: recipeCardSelect });
+    }
+
+    if (view === "summary") {
+      return prisma.recipe.findMany({ ...query, select: recipeSummarySelect });
+    }
+
+    return prisma.recipe.findMany({ ...query, include: recipeRelations, omit: { saveKey: true } });
+  }
+
+  const [recipes, total] = await Promise.all([readPage(), prisma.recipe.count({ where })]);
 
   return { recipes, total, limit, offset, hasMore: offset + recipes.length < total };
 }
 
 export function getRecipeBySlug(slug: string) {
-  return prisma.recipe.findUnique({ where: { slug }, include: recipeRelations });
+  return prisma.recipe.findUnique({
+    where: { slug },
+    include: recipeRelations,
+    omit: { saveKey: true },
+  });
 }
