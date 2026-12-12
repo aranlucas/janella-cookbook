@@ -8,6 +8,7 @@ export const env = createEnv({
   server: {
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     DATABASE_URL: z.url(),
+    DATABASE_SSL_CA: z.string().trim().min(1).optional(),
     DATABASE_POOL_MAX: z.coerce.number().int().positive().default(5),
     FREELLM_API_KEY: z.string().min(1).optional(),
     FREELLM_BASE_URL: z.url().default("https://freellmapi-production-1175.up.railway.app/v1"),
@@ -42,6 +43,7 @@ export const env = createEnv({
   runtimeEnv: {
     NODE_ENV: process.env.NODE_ENV,
     DATABASE_URL: process.env.DATABASE_URL,
+    DATABASE_SSL_CA: process.env.DATABASE_SSL_CA,
     DATABASE_POOL_MAX: process.env.DATABASE_POOL_MAX,
     FREELLM_API_KEY: process.env.FREELLM_API_KEY,
     FREELLM_BASE_URL: process.env.FREELLM_BASE_URL,
