@@ -1,12 +1,17 @@
 // @vitest-environment node
 import type { Prisma } from "@prisma/client";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { errAsync } from "neverthrow";
 import { ExternalApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import * as embeddings from "@/lib/embeddings";
 import { hybridSearch } from "@/lib/search";
 import { makeRecipe } from "./fixtures/recipe";
+
+beforeEach(() => {
+  // These cases exercise a provider outage after eligible vectors were found.
+  vi.spyOn(prisma, "$queryRaw").mockResolvedValue([{ available: true }]);
+});
 
 afterEach(() => vi.restoreAllMocks());
 

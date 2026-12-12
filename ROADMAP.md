@@ -24,7 +24,7 @@
 ## Known bugs
 
 - `/api/search` accepts `filters.tags` but ignores them.
-- Semantic search drops non-ASCII cuisine filters (for example "Créole") and compares cuisine case-sensitively.
-- Searching with `?q=` on `/recipes` cannot page past the first few pages of results.
+- Cuisine filters still compare names case-sensitively.
+- When hybrid ranking combines matching vectors and keywords, `?q=` on `/recipes` can truncate later pages.
 - `/search` shows only the first 20 results and has no next page.
 - `/api/chat` builds its OAuth redirect URL from the request `Host` header and accepts an unlimited number of messages.
