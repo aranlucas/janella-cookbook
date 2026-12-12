@@ -5,10 +5,11 @@ import { Clock, Heart } from "lucide-react";
 import { RecipeImage } from "@/components/ui/recipe-image";
 import { useMember } from "@/components/providers/member-context";
 import { cn, formatMinutes } from "@/lib/utils";
-import type { Difficulty, RecipeWithRelations } from "@/types/recipe";
+import type { Difficulty } from "@/types/recipe";
+import type { RecipeCardData } from "@/lib/recipe-queries";
 
 interface RecipeCardProps {
-  readonly recipe: RecipeWithRelations;
+  readonly recipe: RecipeCardData;
   readonly className?: string;
   readonly priority?: boolean;
   /** "feature" is the oversized lead card on the home page */

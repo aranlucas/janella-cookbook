@@ -8,9 +8,9 @@ import { RecipeGrid } from "@/components/recipe/recipe-grid";
 import { RecipeCard } from "@/components/recipe/recipe-card";
 import { RecipeImage } from "@/components/ui/recipe-image";
 import { JoinBand } from "@/components/home/join-band";
-import { recipeRelations } from "@/lib/recipe-queries";
+import { recipeCardSelect, type RecipeCardData } from "@/lib/recipe-queries";
 import { cn } from "@/lib/utils";
-import type { Course, RecipeWithRelations } from "@/types/recipe";
+import type { Course, Recipe } from "@/types/recipe";
 import type { Metadata } from "next";
 import { createPageMetadata } from "@/lib/metadata";
 
@@ -40,8 +40,6 @@ const COURSE_ORDER: readonly Course[] = [
   "DRINK",
 ];
 
-const recipeInclude = recipeRelations;
-
 // Enough names to show who cooks here without turning the home page into a directory.
 const COOKS_SHOWN = 12;
 
@@ -57,7 +55,7 @@ interface CourseCount {
 }
 
 interface MostCookedProps {
-  readonly recipe: RecipeWithRelations;
+  readonly recipe: Pick<Recipe, "slug" | "imageUrl" | "title" | "cookCount">;
 }
 
 interface SectionHeadingProps {
@@ -67,8 +65,8 @@ interface SectionHeadingProps {
 }
 
 interface HomeData {
-  readonly recent: RecipeWithRelations[];
-  readonly mostCooked: RecipeWithRelations | null;
+  readonly recent: RecipeCardData[];
+  readonly mostCooked: MostCookedProps["recipe"] | null;
   readonly courses: readonly CourseCount[];
   readonly cooks: readonly Cook[];
   readonly recipeCount: number;
@@ -78,12 +76,12 @@ async function getHomeData(): Promise<HomeData> {
   try {
     const [recent, mostCooked, courseCounts, recipeCount, topCooks] = await Promise.all([
       prisma.recipe.findMany({
-        include: recipeInclude,
+        select: recipeCardSelect,
         orderBy: { createdAt: "desc" },
         take: 9,
       }),
       prisma.recipe.findFirst({
-        include: recipeInclude,
+        select: { slug: true, title: true, imageUrl: true, cookCount: true },
         where: { imageUrl: { not: null }, cookCount: { gt: 0 } },
         orderBy: [{ cookCount: "desc" }, { updatedAt: "desc" }],
       }),

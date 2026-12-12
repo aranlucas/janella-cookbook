@@ -3,10 +3,10 @@
 import { RecipeCard } from "./recipe-card";
 import { BookOpen } from "lucide-react";
 import { EmptyState, RecipeGridSkeleton } from "@/components/layout/page-state";
-import type { RecipeWithRelations } from "@/types/recipe";
+import type { RecipeCardData } from "@/lib/recipe-queries";
 
 interface RecipeGridProps {
-  readonly recipes: readonly RecipeWithRelations[];
+  readonly recipes: readonly RecipeCardData[];
   readonly isLoading?: boolean;
   /** Leave the cook's name off each card, on a page that is already about one cook. */
   readonly hideByline?: boolean;

@@ -1,13 +1,70 @@
 // @vitest-environment node
+import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { errAsync } from "neverthrow";
 import { ExternalApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import * as embeddings from "@/lib/embeddings";
 import { browseRecipes } from "@/lib/recipe-browse";
+import { getRecipeBySlug, listRecipes } from "@/lib/recipe-queries";
 import { makeRecipe } from "./fixtures/recipe";
 
 afterEach(() => vi.restoreAllMocks());
+
+// Search needs details to rank recipes, but the grid should only receive the card fields.
+test("search cards keep the byline without shipping the recipe body to the client", async () => {
+  spyOnRecipeQueries(1);
+  const page = await browseRecipes({ query: "soup", page: 1, sort: "title" });
+
+  expect(page.recipes).toStrictEqual([
+    {
+      id: "side",
+      title: "Soup",
+      slug: "soup",
+      description: null,
+      totalTime: 30,
+      cuisine: null,
+      imageUrl: null,
+      difficulty: "MEDIUM",
+      createdBy: { name: "Ana" },
+    },
+  ]);
+});
+
+test.skipIf(process.env.RUN_EMBEDDING_DB_TESTS !== "1")(
+  "cards leave steps on the detail page and neither public query returns a save key",
+  async () => {
+    const slug = randomUUID();
+
+    const row = await prisma.recipe.create({
+      data: {
+        slug,
+        title: slug,
+        sourceType: "MANUAL",
+        saveKey: randomUUID(),
+        instructions: { create: { text: "Toast first." } },
+      },
+    });
+
+    try {
+      const { recipes: cards } = await listRecipes({ query: slug }, "card");
+      expect(cards).toHaveLength(1);
+      expect(cards[0]).toMatchObject({ id: row.id, createdBy: null });
+      expect(cards[0]).not.toHaveProperty("instructions");
+      expect(cards[0]).not.toHaveProperty("saveKey");
+
+      const { recipes } = await listRecipes({ query: slug });
+      const detail = await getRecipeBySlug(slug);
+
+      for (const recipe of [recipes[0], detail]) {
+        expect(recipe).toMatchObject({ instructions: [{ text: "Toast first." }] });
+        expect(recipe).not.toHaveProperty("saveKey");
+      }
+    } finally {
+      await prisma.recipe.delete({ where: { id: row.id } });
+    }
+  },
+);
 
 // The category index counts recipes with groupBy on course/cuisine, so its links
 // must browse those exact rows rather than recipes that merely mention the word.
