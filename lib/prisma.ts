@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { attachDatabasePool } from "@vercel/functions";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { databaseConnection } from "./database-connection";
@@ -22,17 +23,22 @@ function sleep(ms: number): Promise<void> {
   });
 }
 
-// SAFETY: this module owns these three process-wide properties for Prisma's hot-reload singleton.
+// SAFETY: this module owns the process-wide client, pool and shutdown hook.
 const globalForPrisma = globalThis as PrismaGlobal;
 
 function createPrismaClient() {
   const pool = new Pool({
     ...databaseConnection(env.DATABASE_URL, env.DATABASE_SSL_CA),
     max: env.DATABASE_POOL_MAX,
-    idleTimeoutMillis: 30_000,
+    idleTimeoutMillis: env.VERCEL_URL ? 5_000 : 30_000,
     // Railway cold start can take 5-10s, so give it a bit more headroom than the default
     connectionTimeoutMillis: 10_000,
   });
+
+  // Let pg's idle timers run before Vercel suspends the function.
+  if (env.VERCEL_URL) {
+    attachDatabasePool(pool);
+  }
 
   pool.on("error", (err) => {
     console.error("Unexpected pg pool error:", err);
@@ -48,11 +54,10 @@ function createPrismaClient() {
   });
 }
 
-export const prisma = globalForPrisma.prisma ?? createPrismaClient();
+// Separate production route bundles can load this module in the same process.
+globalForPrisma.prisma ??= createPrismaClient();
 
-if (env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
-}
+export const prisma = globalForPrisma.prisma;
 
 // Graceful shutdown: drain the pool when the process exits
 if (!globalForPrisma.prismaBeforeExitHookRegistered) {
