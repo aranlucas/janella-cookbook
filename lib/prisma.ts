@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { databaseConnection } from "./database-connection";
 import { isTransientDatabaseError, thrownValueSchema } from "./errors";
 import { env } from "./env";
 
@@ -26,7 +27,7 @@ const globalForPrisma = globalThis as PrismaGlobal;
 
 function createPrismaClient() {
   const pool = new Pool({
-    connectionString: env.DATABASE_URL,
+    ...databaseConnection(env.DATABASE_URL, env.DATABASE_SSL_CA),
     max: env.DATABASE_POOL_MAX,
     idleTimeoutMillis: 30_000,
     // Railway cold start can take 5-10s, so give it a bit more headroom than the default

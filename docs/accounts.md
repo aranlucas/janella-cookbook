@@ -36,9 +36,13 @@ Accounts use [Better Auth](https://better-auth.com) with email and password. Use
 | `BETTER_AUTH_SECRET` | Preview and Production    | Generate a separate secret for each environment with `openssl rand -base64 32`. Changing it signs everyone out in that environment. |
 | `BETTER_AUTH_URL`    | Optional                  | The canonical origin, for a host the app cannot work out. Leave unset on Vercel and locally.                                        |
 
+For a private PostgreSQL certificate, set the server-only `DATABASE_SSL_CA` to the trusted public PEM certificate, including line breaks. Use `sslmode=verify-full` in `DATABASE_URL` and omit other TLS options. The app verifies the certificate and hostname. Leave this setting empty for local development or a provider that uses the system trust store. Keep the private key on the database server.
+
 Without `BETTER_AUTH_URL`, sign-in accepts requests only from the deployment's own hosts (`VERCEL_PROJECT_PRODUCTION_URL`, `VERCEL_BRANCH_URL`, `VERCEL_URL`, `RAILWAY_PUBLIC_DOMAIN`), or from localhost when none of those is set. A custom domain that is not the Vercel production domain needs `BETTER_AUTH_URL`.
 
 Run `pnpm db:migrate:deploy` with `DATABASE_URL` set to the target database before deploying. The `open_library_accounts` migration adds the account tables and one nullable column.
+
+The Prisma CLI uses its own connection settings. For migrations over a private TLS connection, use a separate migration login and set `sslmode=require`, `sslaccept=strict` and `sslcert` to the public certificate path in the migration URL.
 
 ## Admins
 
