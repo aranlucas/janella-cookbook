@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import { Form } from "@/components/ui/form";
@@ -72,6 +73,26 @@ function getRecipeDefaults(initialData?: RecipeWithRelations, draft?: RecipeInpu
   };
 }
 
+function draftText(values: RecipeInputSchema) {
+  const { ingredients, instructions, ...details } = values;
+
+  return [
+    ...Object.entries(details)
+      .filter(([, value]) => value != null && String(value) !== "")
+      .map(([key, value]) => `${key}: ${String(value)}`),
+    "",
+    "Ingredients",
+    ...ingredients.map(({ group, quantity, unit, name, notes }) =>
+      [group, quantity, unit, name, notes].filter(Boolean).join(" "),
+    ),
+    "",
+    "Steps",
+    ...instructions.map(({ group, text, duration }) =>
+      [group, text, duration == null ? "" : `${duration} min`].filter(Boolean).join(" "),
+    ),
+  ].join("\n");
+}
+
 export function ManualRecipeForm({
   initialData,
   draft,
@@ -97,6 +118,11 @@ export function ManualRecipeForm({
     initialData ? new Date(initialData.updatedAt).toISOString() : undefined,
   );
 
+  const conflictButton = useRef<HTMLButtonElement>(null);
+  const [latest, setLatest] = useState<RecipeWithRelations>();
+  const [recovery, setRecovery] = useState("");
+  const recoveryRef = useRef("");
+
   const [saveError, setSaveError] = useState("");
 
   const form = useForm<RecipeInputSchema>({
@@ -114,6 +140,7 @@ export function ManualRecipeForm({
       if (raw) {
         const stored = z
           .object({
+            recovery: z.string().optional(),
             values: z.unknown().optional(),
             expectedUpdatedAt: z.string().optional(),
             saveKey: z.string().optional(),
@@ -124,6 +151,8 @@ export function ManualRecipeForm({
           const parsed = recipeDraftSchema.safeParse(stored.data.values);
 
           if (parsed.success) {
+            recoveryRef.current = stored.data.recovery ?? "";
+            setRecovery(recoveryRef.current);
             form.reset(parsed.data);
           }
 
@@ -149,6 +178,7 @@ export function ManualRecipeForm({
         localStorage.setItem(
           storageKey,
           JSON.stringify({
+            recovery: recoveryRef.current,
             values: form.getValues(),
             saveKey: saveKey.current,
             expectedUpdatedAt: expectedUpdatedAt.current,
@@ -210,6 +240,7 @@ export function ManualRecipeForm({
           : await createRecipe(recipeData, saveKey.current);
 
         if (!result.success) {
+          setLatest(result.latest);
           setSaveError(result.error);
           toast.error(result.error);
 
@@ -243,6 +274,12 @@ export function ManualRecipeForm({
   const { isDirty, isReady } = form.formState;
   const disabled = !isReady || isPending;
 
+  useEffect(() => {
+    if (latest && !isPending) {
+      conflictButton.current?.focus();
+    }
+  }, [latest, isPending]);
+
   const handleInvalid = () => {
     setSectionOpen({
       basic: true,
@@ -275,6 +312,38 @@ export function ManualRecipeForm({
             >
               {saveError}
             </p>
+          )}
+          {latest && (
+            <div className="flex flex-col items-start gap-2">
+              <p>Load the latest recipe and keep your draft here to copy from.</p>
+              <Button
+                ref={conflictButton}
+                type="button"
+                disabled={disabled}
+                onClick={() => {
+                  const text = draftText(form.getValues());
+                  recoveryRef.current = recoveryRef.current
+                    ? [recoveryRef.current, text].join("\n\n")
+                    : text;
+                  setRecovery(recoveryRef.current);
+                  expectedUpdatedAt.current = new Date(latest.updatedAt).toISOString();
+                  form.reset(getRecipeDefaults(latest));
+                  setLatest(undefined);
+                  setSaveError("");
+                }}
+              >
+                Load latest recipe
+              </Button>
+            </div>
+          )}
+          {recovery && (
+            <div className="flex flex-col gap-2">
+              <label htmlFor="rejected-draft">Your unsaved draft</label>
+              <Textarea id="rejected-draft" readOnly value={recovery} className="max-h-64" />
+              <p className="text-sm">
+                Copy the changes you want into the recipe below. Saving will clear this draft.
+              </p>
+            </div>
           )}
           <fieldset disabled={disabled} className="contents">
             <BasicRecipeFields open={sectionOpen.basic} onToggle={() => toggleSection("basic")} />

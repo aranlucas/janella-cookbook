@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
-import { MEMBER } from "./support/member";
+import { z } from "zod";
+import { MEMBER, MEMBER_PASSWORD } from "./support/member";
 
 test.use({ storageState: MEMBER.state });
 
@@ -59,4 +60,62 @@ test("cleared preparation time stays cleared after editing and reopening @isolat
   await page.goto(editPath);
   await expect(page.getByLabel("Prep Time (min)")).toHaveValue("");
   await expect(page.getByLabel("Cook Time (min)")).toHaveValue("20");
+});
+
+test("a second editor can recover a rejected draft alongside the latest recipe @isolated", async ({
+  page,
+  browser,
+}) => {
+  const title = `Toast ${randomBytes(8).toString("hex")}`;
+  await saveManualRecipe(page, title);
+  const detail = page.url();
+  const edit = `${detail}/edit`;
+  const second = await browser.newPage({ storageState: { cookies: [], origins: [] } });
+
+  try {
+    const session = await page.request.get("/api/auth/get-session");
+
+    const { user } = z
+      .object({ user: z.object({ email: z.string() }) })
+      .parse(await session.json());
+
+    const login = await second.request.post("/api/auth/sign-in/email", {
+      headers: { Origin: new URL(detail).origin },
+      data: { email: user.email, password: MEMBER_PASSWORD },
+    });
+
+    expect(login.ok()).toBe(true);
+
+    await page.goto(edit);
+    await second.goto(edit);
+    const ingredient = "Ingredient 1 name";
+    const step = second.getByLabel("Step 1 text");
+    const update = second.getByRole("button", { name: "Update Recipe" });
+    await page.getByLabel(ingredient, { exact: true }).fill("rye bread");
+    await step.fill("Toast until golden.");
+    await page.getByRole("button", { name: "Update Recipe" }).click();
+    await expect(page).toHaveURL(detail);
+    await update.click();
+    await expect(second.getByRole("alert").filter({ hasText: "recipe changed" })).toBeVisible();
+    await expect(step).toHaveValue("Toast until golden.");
+    const loadLatest = second.getByRole("button", { name: "Load latest recipe" });
+    await expect(loadLatest).toBeFocused();
+    await loadLatest.click();
+    const draft = second.getByLabel("Your unsaved draft");
+    await expect(draft).toHaveValue(/Toast until golden\./);
+    await second.reload();
+    await expect(draft).toHaveValue(/Toast until golden\./);
+    await expect(second.getByLabel(ingredient, { exact: true })).toHaveValue("rye bread");
+    await expect(step).toHaveValue("Toast gently.");
+    await step.fill("Toast until golden.");
+    await update.click();
+    await expect(second).toHaveURL(detail);
+    await expect(second.getByText("rye bread", { exact: true })).toBeVisible();
+    await expect(second.getByText("Toast until golden.", { exact: true })).toBeVisible();
+    await second.goto(edit);
+    await expect(step).toHaveValue("Toast until golden.");
+    await expect(draft).toHaveCount(0);
+  } finally {
+    await second.close();
+  }
 });

@@ -26,6 +26,11 @@ export default defineConfig({
     : {
         // Keep Next in Playwright's process group so teardown stops the server.
         command: "node node_modules/next/dist/bin/next start",
+        // Recipe saves schedule embeddings even without credentials. Keep fixture text local.
+        env:
+          process.env.LIVE_IMPORT_TESTS === "1"
+            ? {}
+            : { FREELLM_BASE_URL: "http://127.0.0.1:1/v1", FREELLM_API_KEY: "" },
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

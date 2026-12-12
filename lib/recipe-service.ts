@@ -9,13 +9,7 @@ import { canManageRecipe, type RecipeOwnership, type Viewer } from "@/lib/permis
 import { z } from "zod";
 import { generateSearchText, generateEmbedding } from "@/lib/embeddings";
 import type { Prisma } from "@prisma/client";
-import {
-  AppError,
-  ForbiddenError,
-  ValidationError,
-  thrownValueSchema,
-  toAppError,
-} from "@/lib/errors";
+import { AppError, ForbiddenError, thrownValueSchema, toAppError } from "@/lib/errors";
 import type { RecipeInput, RecipeWithRelations } from "@/types/recipe";
 import { createRecipeSearchProjection } from "@/lib/search-projection";
 import { persistRecipeEmbedding } from "@/lib/embedding-index";
@@ -27,7 +21,12 @@ import { persistRecipeEmbedding } from "@/lib/embedding-index";
  */
 export type ActionResult<T = RecipeWithRelations> =
   | { success: true; data: T; slug?: string }
-  | { success: false; error: string; code?: "SIGN_IN_REQUIRED" | "FORBIDDEN" };
+  | {
+      success: false;
+      error: string;
+      code?: "SIGN_IN_REQUIRED" | "FORBIDDEN";
+      latest?: RecipeWithRelations;
+    };
 
 /** A recipe's author: a signed-in member, or null for the MCP service. */
 export type RecipeAuthor = Pick<Viewer, "id"> | null;
@@ -335,7 +334,7 @@ export async function updateRecipeAs(
 
     // Perform the update atomically so a failed nested write cannot leave
     // the recipe without its previous ingredients or instructions.
-    const { recipe, searchTextChanged } = yield* ResultAsync.fromPromise(
+    const outcome = yield* ResultAsync.fromPromise(
       prisma.$transaction(async (tx) => {
         if (expectedUpdatedAt) {
           const locked = await tx.recipe.updateMany({
@@ -344,9 +343,17 @@ export async function updateRecipeAs(
           });
 
           if (!locked.count) {
-            throw new ValidationError(
-              "This recipe changed while you were editing. Reload it before saving.",
-            );
+            const latest = await tx.recipe.findUnique({
+              where: { id },
+              include: recipeRelations,
+              omit: { saveKey: true },
+            });
+
+            if (!latest) {
+              throw new AppError("Recipe not found", "RECIPE_NOT_FOUND", 404);
+            }
+
+            return { latest };
           }
         }
 
@@ -414,6 +421,16 @@ export async function updateRecipeAs(
       }),
       (error) => toAppError(thrownValueSchema.parse(error)),
     ).safeUnwrap();
+
+    if ("latest" in outcome) {
+      return ok<ActionResult>({
+        success: false,
+        error: "This recipe changed while you were editing. Your changes haven’t been saved.",
+        latest: outcome.latest,
+      });
+    }
+
+    const { recipe, searchTextChanged } = outcome;
 
     if (searchTextChanged) {
       deferEmbeddingGeneration(id, recipe.searchText);
