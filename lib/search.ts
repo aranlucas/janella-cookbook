@@ -27,6 +27,7 @@ type SearchOutput = { results: SearchResult[]; total: number };
 interface SemanticSearchRow {
   id: string;
   similarity: number;
+  total: bigint;
 }
 
 interface CountResult {
@@ -34,6 +35,12 @@ interface CountResult {
 }
 
 type CountResultRows = [CountResult];
+
+interface EmbeddingAvailability {
+  readonly available: boolean;
+}
+
+type AvailabilityRows = [EmbeddingAvailability];
 
 interface ScoredRecipe {
   recipe: RecipeWithRelations;
@@ -48,11 +55,8 @@ function buildFilterConditions(filters: SearchFilters): Prisma.Sql[] {
   ];
 
   if (filters.cuisine && filters.cuisine.length > 0) {
-    const safeCuisines = filters.cuisine.filter((c) => /^[\w\s-]+$/i.test(c));
-
-    if (safeCuisines.length > 0) {
-      conditions.push(Prisma.sql`r.cuisine IN (${Prisma.join(safeCuisines)})`);
-    }
+    // Prisma binds each name as a value, including accents and punctuation.
+    conditions.push(Prisma.sql`r.cuisine IN (${Prisma.join(filters.cuisine)})`);
   }
 
   if (filters.course && filters.course.length > 0) {
@@ -119,22 +123,22 @@ async function semanticSearchWithEmbedding(
     ELSE NULL
   END`;
 
-  const conditions = buildFilterConditions(filters);
-  const whereClause = Prisma.join(conditions, " AND ");
+  const matches = Prisma.sql`
+    SELECT * FROM (
+      SELECT r.id, ${similarityExpression} AS similarity
+      FROM "Recipe" r
+      JOIN "RecipeEmbedding" e ON e."recipeId" = r.id
+      WHERE ${Prisma.join(buildFilterConditions(filters), " AND ")}
+    ) AS candidates
+    WHERE similarity > 0.35
+  `;
 
   let results: SemanticSearchRow[];
 
   try {
     results = await prisma.$queryRaw`
-      SELECT * FROM (
-        SELECT
-          r.id,
-          ${similarityExpression} as similarity
-        FROM "Recipe" r
-        JOIN "RecipeEmbedding" e ON e."recipeId" = r.id
-        WHERE ${whereClause}
-      ) AS sub
-      WHERE similarity > 0.35
+      SELECT id, similarity, COUNT(*) OVER () AS total
+      FROM (${matches}) AS matches
       ORDER BY similarity DESC
       LIMIT ${limit}
       OFFSET ${offset}
@@ -143,22 +147,19 @@ async function semanticSearchWithEmbedding(
     throw new DatabaseError("semantic search", String(error));
   }
 
-  let total: number;
+  let total = Number(results[0]?.total ?? 0);
 
-  try {
-    const countResult = await prisma.$queryRaw<CountResultRows>`
-      SELECT COUNT(*) as count FROM (
-        SELECT ${similarityExpression} as similarity
-        FROM "Recipe" r
-        JOIN "RecipeEmbedding" e ON e."recipeId" = r.id
-        WHERE ${whereClause}
-      ) AS sub
-      WHERE similarity > 0.35
-    `;
+  // An empty page beyond the last match has no row to carry the window count.
+  if (!results.length && (offset > 0 || limit === 0)) {
+    try {
+      const [row] = await prisma.$queryRaw<CountResultRows>`
+        SELECT COUNT(*) AS count FROM (${matches}) AS matches
+      `;
 
-    total = Number(countResult[0].count);
-  } catch (error) {
-    throw new DatabaseError("count query", String(error));
+      total = Number(row.count);
+    } catch (error) {
+      throw new DatabaseError("count query", String(error));
+    }
   }
 
   const recipes = results.length
@@ -291,6 +292,20 @@ async function hybridSearchImpl(
   limit: number,
   offset: number,
 ): Promise<SearchOutput> {
+  // Before backfill or after an edit, ranking a limited set would truncate keyword pages.
+  const [candidates] = await prisma.$queryRaw<AvailabilityRows>`
+    SELECT EXISTS (
+      SELECT 1 FROM "RecipeEmbedding" e
+      JOIN "Recipe" r ON r.id = e."recipeId"
+      WHERE ${Prisma.join(buildFilterConditions(filters), " AND ")}
+        AND vector_dims(e.embedding) = ${embeddingDimensions}
+    ) AS available
+  `;
+
+  if (!candidates.available) {
+    return keywordSearchImpl(query, filters, limit, offset);
+  }
+
   const [semanticResult, keywordResult] = await Promise.all([
     semanticSearch(query, filters, limit * 2, 0),
     keywordSearch(query, filters, limit * 2, 0),

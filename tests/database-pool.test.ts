@@ -32,7 +32,7 @@ test("separately loaded production routes reuse one Prisma client", async () => 
 
 // Use the isolated CI database. Only the Vercel request context is supplied by the test.
 test.skipIf(process.env.RUN_EMBEDDING_DB_TESTS !== "1")(
-  "Vercel background work lasts until the idle PostgreSQL session closes",
+  "Vercel releases idle sessions and a warm function can still search unindexed recipes",
   { timeout: 15_000 },
   async () => {
     const background: Promise<unknown>[] = [];
@@ -58,6 +58,18 @@ test.skipIf(process.env.RUN_EMBEDDING_DB_TESTS !== "1")(
       ]);
 
       expect(connections.rowCount).toBe(0);
+
+      // Ending the whole pool would also release the session but break the next request.
+      background.length = 0;
+
+      const { hybridSearch } = await import("@/lib/search");
+      const provider = vi.fn<typeof fetch>();
+      vi.stubGlobal("fetch", provider);
+      const result = await hybridSearch("toast", { cuisine: [crypto.randomUUID()] });
+      expect(result._unsafeUnwrap()).toEqual({ results: [], total: 0 });
+      expect(provider).not.toHaveBeenCalled();
+      expect(background.length).toBeGreaterThan(0);
+      await Promise.all(background);
     } finally {
       await observer.end();
     }

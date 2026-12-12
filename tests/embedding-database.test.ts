@@ -149,7 +149,81 @@ describe.skipIf(process.env.RUN_EMBEDDING_DB_TESTS !== "1")("versioned embedding
     },
   );
 
+  test("keyword pages keep their full count without contacting a provider before indexing", async () => {
+    // Three matches put the last recipe beyond the two candidates used for ranking.
+    await prisma.recipe.createMany({
+      data: [1, 2].map((day) => ({
+        title: `Tomato soup ${day}`,
+        slug: randomUUID(),
+        cuisine,
+        sourceType: "MANUAL" as const,
+        updatedAt: new Date(Date.UTC(2021, 0, day)),
+      })),
+    });
+    const result = (await hybridSearch("tomato", { cuisine: [cuisine] }, 1, 2))._unsafeUnwrap();
+    expect(result.total).toBe(3);
+    expect(result.results.map(({ recipe }) => recipe.title)).toEqual(["Tomato soup 1"]);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test("hybrid search skips stale vectors and uses a matching index as soon as it is ready", async () => {
+    await persistRecipeEmbedding(recipeId, vector, "tomato toast");
+    await prisma.recipe.update({ where: { id: recipeId }, data: { searchText: "potato soup" } });
+    const filters = { cuisine: [cuisine] };
+    const stale = (await hybridSearch("potato", filters))._unsafeUnwrap();
+    expect(stale.results.map(({ recipe }) => recipe.id)).toEqual([recipeId]);
+    expect(fetch).not.toHaveBeenCalled();
+
+    await persistRecipeEmbedding(recipeId, vector, "potato soup");
+    // No keywords match. Only the freshly indexed vector can return this recipe.
+    const indexed = (await hybridSearch("stew", filters))._unsafeUnwrap();
+    expect(indexed.results.map(({ recipe }) => recipe.id)).toEqual([recipeId]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test("a vector from another space or of the wrong width cannot enable hybrid ranking", async () => {
+    await prisma.$executeRaw`
+      INSERT INTO "RecipeEmbedding" ("recipeId", space, "searchText", embedding)
+      VALUES
+        (${recipeId}, 'embeddinggemma-300m:v1', 'tomato toast', ${`[${legacy.join(",")}]`}::vector),
+        (${recipeId}, 'bge-m3:v1', 'tomato toast', ${`[${legacy.join(",")}]`}::vector)
+    `;
+    const match = (await hybridSearch("toast", { cuisine: [cuisine] }))._unsafeUnwrap();
+    expect(match.results.map(({ recipe }) => recipe.id)).toEqual([recipeId]);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test("an accented cuisine filter excludes a vector from a different cuisine", async () => {
+    await persistRecipeEmbedding(recipeId, vector, "tomato toast");
+    const filters = { cuisine: [`Créole-${cuisine}`] };
+    const result = (await hybridSearch("toast", filters))._unsafeUnwrap();
+    expect(result).toEqual({ results: [], total: 0 });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test("semantic counts include every match on a limited page and past the last page", async () => {
+    const second = await prisma.recipe.create({
+      data: {
+        title: "Tomato soup",
+        slug: randomUUID(),
+        cuisine,
+        sourceType: "MANUAL",
+        searchText: "tomato soup",
+      },
+    });
+
+    await persistRecipeEmbedding(recipeId, vector, "tomato toast");
+    await persistRecipeEmbedding(second.id, vector, "tomato soup");
+    const filters = { cuisine: [cuisine] };
+    const first = (await semanticSearch("tomato", filters, 1, 0))._unsafeUnwrap();
+    expect(first.results).toHaveLength(1);
+    expect(first.total).toBe(2);
+    const pastEnd = (await semanticSearch("tomato", filters, 1, 2))._unsafeUnwrap();
+    expect(pastEnd).toEqual({ results: [], total: 2 });
+  });
+
   test("provider failure retains keyword search", async () => {
+    await persistRecipeEmbedding(recipeId, vector, "tomato toast");
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal(
       "fetch",
@@ -159,6 +233,7 @@ describe.skipIf(process.env.RUN_EMBEDDING_DB_TESTS !== "1")("versioned embedding
     );
     const result = (await hybridSearch("tomato", { cuisine: [cuisine] }))._unsafeUnwrap();
     expect(result.results.map(({ recipe }) => recipe.id)).toContain(recipeId);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   test("backfill is dry by default and resumes without re-embedding completed recipes", async () => {
