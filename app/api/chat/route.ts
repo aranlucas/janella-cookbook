@@ -1,6 +1,5 @@
-import { ToolLoopAgent, createAgentUIStreamResponse, type UIMessage } from "ai";
+import { ToolLoopAgent, createAgentUIStreamResponse } from "ai";
 import { auth, createMCPClient } from "@ai-sdk/mcp";
-import { z } from "zod";
 import { ResultAsync } from "neverthrow";
 import { MCPOAuthProvider, AuthRequiredError } from "@/lib/mcp-oauth";
 import { headers } from "next/headers";
@@ -8,19 +7,9 @@ import { chatModel } from "@/lib/ai";
 import { apiError, apiValidationError } from "@/lib/api-response";
 import { SignInRequiredError, thrownValueSchema, toAppError, ValidationError } from "@/lib/errors";
 import { getViewer } from "@/lib/session";
+import { chatRequestSchema } from "@/lib/validations";
 
 const MCP_SERVER_URL = "https://ai-meal-planner-mcp.aranlucas.workers.dev/mcp";
-
-const chatBodySchema = z.object({
-  messages: z.array(z.custom<UIMessage>()),
-  location: z
-    .object({
-      latitude: z.number(),
-      longitude: z.number(),
-      accuracy: z.number().optional(),
-    })
-    .optional(),
-});
 
 async function getBaseUrl(): Promise<string> {
   const headersList = await headers();
@@ -45,7 +34,7 @@ export async function POST(request: Request) {
     return apiError(bodyResult.error);
   }
 
-  const parsed = chatBodySchema.safeParse(bodyResult.value);
+  const parsed = chatRequestSchema.safeParse(bodyResult.value);
 
   if (!parsed.success) {
     return apiValidationError("Invalid request body", parsed.error.flatten().fieldErrors);

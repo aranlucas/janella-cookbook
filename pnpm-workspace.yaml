@@ -6,12 +6,14 @@ allowBuilds:
 minimumReleaseAge: 1440
 overrides:
   "next>postcss": "8.5.25"
-  "next>sharp": "0.35.4"
+  "next>sharp": "^0.35.6"
   "@prisma/config>deepmerge-ts": "8.0.0"
   "mysql2@>=3.0.0 <3.23.1": "3.23.1"
-  "undici@>=7.0.0 <7.29.1": "7.29.1"
-  "fast-uri@>=3.0.0 <3.1.8": "3.1.8"
-  "dompurify@>=3.0.0 <3.4.16": "3.4.16"
+  "undici@>=7.0.0 <7.30.1": "^7.30.1"
+  "fast-uri@>=3.0.0 <3.1.9": "^3.1.9"
+  "dompurify@>=3.0.0 <3.5.0": "^3.5.0"
+  "cross-spawn@>=7.0.0 <7.1.1": "^7.1.2"
+  "effect@>=3.0.0 <3.22.1": "^3.22.1"
 minimumReleaseAgeExclude:
   - "@aranlucas/oxforge@0.1.3"
   - zod@4.6.7

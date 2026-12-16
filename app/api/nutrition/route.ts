@@ -1,23 +1,10 @@
 import { createUIMessageStreamResponse, streamText, toUIMessageStream } from "ai";
-import { z } from "zod";
 import { ResultAsync } from "neverthrow";
 import { model } from "@/lib/ai";
 import { apiError, apiValidationError } from "@/lib/api-response";
 import { SignInRequiredError, ValidationError } from "@/lib/errors";
 import { getViewer } from "@/lib/session";
-
-const nutritionRequestSchema = z.object({
-  title: z.string(),
-  ingredients: z.array(
-    z.object({
-      quantity: z.string().optional().nullable(),
-      unit: z.string().optional().nullable(),
-      name: z.string(),
-      notes: z.string().optional().nullable(),
-    }),
-  ),
-  servings: z.string().optional().nullable(),
-});
+import { nutritionRequestSchema } from "@/lib/validations";
 
 export async function POST(req: Request) {
   // Estimates spend model quota, so they are for members only.

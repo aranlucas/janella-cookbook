@@ -1,12 +1,8 @@
 import { ResultAsync } from "neverthrow";
 import { prisma } from "./prisma";
 import { recipeRelations } from "./recipe-queries";
-import {
-  generateEmbedding,
-  enhanceSearchQuery,
-  embeddingSpace,
-  embeddingDimensions,
-} from "./embeddings";
+import { enhanceSearchQuery, embeddingSpace, embeddingDimensions } from "./embeddings";
+import { embedSearchQuery } from "./query-embedding";
 import {
   ExternalApiError,
   DatabaseError,
@@ -89,7 +85,7 @@ export function semanticSearch(
 ): ResultAsync<SearchOutput, AppError> {
   const enhancedQuery = enhanceSearchQuery(query);
 
-  return generateEmbedding(enhancedQuery)
+  return embedSearchQuery(enhancedQuery)
     .mapErr(
       (error) =>
         new ExternalApiError(

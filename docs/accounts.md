@@ -42,9 +42,9 @@ For a private PostgreSQL certificate, set the server-only `DATABASE_SSL_CA` to t
 
 Without `BETTER_AUTH_URL`, sign-in accepts requests only from the deployment's own hosts (`VERCEL_PROJECT_PRODUCTION_URL`, `VERCEL_BRANCH_URL`, `VERCEL_URL`, `RAILWAY_PUBLIC_DOMAIN`), or from localhost when none of those is set. A custom domain that is not the Vercel production domain needs `BETTER_AUTH_URL`.
 
-Run `pnpm db:migrate:deploy` with `DATABASE_URL` set to the target database before deploying. The `open_library_accounts` migration adds the account tables and one nullable column.
+Migrations are applied by hand: neither the build nor CI runs them against Preview or Production. Merging to `main` deploys to Production, so when a pull request adds a folder under `prisma/migrations`, run `pnpm db:migrate:deploy` against the Production database **before merging it**, and against the Preview database before testing the preview. Keep each migration additive so the code that is still deployed keeps working against the new schema. `pnpm db:migrate:status` lists the migrations a database is missing. The `open_library_accounts` migration adds the account tables and one nullable column.
 
-The Prisma CLI uses its own connection settings. For migrations over a private TLS connection, use a separate migration login and set `sslmode=require`, `sslaccept=strict` and `sslcert` to the public certificate path in the migration URL.
+The Prisma CLI uses its own connection settings. For migrations over a private TLS connection, use a separate migration login and set `sslmode=require`, `sslaccept=strict` and `sslcert` to the public certificate path in the migration URL. This is also why the build doesn't migrate: a Vercel build has only the app's `DATABASE_URL`, whose certificate comes from `DATABASE_SSL_CA`, not this login and a certificate file.
 
 ## Admins
 

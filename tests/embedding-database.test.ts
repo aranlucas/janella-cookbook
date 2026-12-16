@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from "vit
 import { prisma } from "@/lib/prisma";
 import { persistRecipeEmbedding } from "@/lib/embedding-index";
 import { hybridSearch, semanticSearch } from "@/lib/search";
+import { clearQueryEmbeddingCache } from "@/lib/query-embedding";
 import { reindexRecipeEmbeddings } from "@/lib/reindex-embeddings";
 
 interface BackendPid {
@@ -59,6 +60,8 @@ describe.skipIf(process.env.RUN_EMBEDDING_DB_TESTS !== "1")("versioned embedding
 
   afterEach(async () => {
     await prisma.recipe.deleteMany({ where: { cuisine } });
+    // Several tests search for "tomato" and count provider calls.
+    clearQueryEmbeddingCache();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
