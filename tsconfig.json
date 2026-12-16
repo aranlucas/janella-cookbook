@@ -25,6 +25,7 @@
   "include": [
     "next-env.d.ts",
     "**/*.ts",
+    "app/.well-known/**/*.ts",
     "**/*.tsx",
     "tests/**/*.mjs",
     ".next/types/**/*.ts",

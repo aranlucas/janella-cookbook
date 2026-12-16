@@ -26,9 +26,7 @@ test.describe("Navigation", () => {
 
     await expect(page).toHaveURL(/\/sign-in\?next=%2Frecipes%2Fnew$/);
     await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
-    await expect(
-      page.locator("main").getByRole("link", { name: "Create an account" }),
-    ).toHaveAttribute("href", "/sign-up?next=%2Frecipes%2Fnew");
+    await expect(page.getByRole("button", { name: "Continue with shared auth" })).toBeVisible();
   });
 
   test("quick tag on home navigates to recipes with query", async ({ page }) => {
@@ -48,7 +46,6 @@ test.describe("Navigation", () => {
       // A visitor is sent on to sign in.
       "/recipes/new",
       "/sign-in",
-      "/sign-up",
       "/about",
       "/privacy",
       "/terms",

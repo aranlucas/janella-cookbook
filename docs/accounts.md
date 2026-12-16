@@ -1,6 +1,6 @@
 # Accounts and access
 
-The cookbook is an open library: anyone reads it, and anyone can create an account and add to it.
+Anyone can read the library. Accounts are by invitation through shared Auth. Public sign-up is closed.
 
 ## Who can do what
 
@@ -28,13 +28,43 @@ An expired session during a save returns an error in place and keeps the draft; 
 
 ## Setup
 
-Accounts use [Better Auth](https://better-auth.com) with email and password. Users and sessions are stored in the app's own PostgreSQL database; there is no outside identity service.
+Better Auth keeps users, roles and sessions in cookbook PostgreSQL. The only provider is `sidequest`. Any shared Auth user can join on first sign-in. Signing out ends the cookbook session only.
 
-| Variable             | When                      | Value                                                                                                                               |
-| -------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`       | Required to build and run | PostgreSQL connection URL. Give Vercel Preview and Production separate pgvector databases.                                          |
-| `BETTER_AUTH_SECRET` | Preview and Production    | Generate a separate secret for each environment with `openssl rand -base64 32`. Changing it signs everyone out in that environment. |
-| `BETTER_AUTH_URL`    | Optional                  | The canonical origin, for a host the app cannot work out. Leave unset on Vercel and locally.                                        |
+At [Auth operator](https://auth.aranlucas.workers.dev/account/operator), choose **Create client** for each environment. Use confidential web clients, authorization code with PKCE, `client_secret_basic`, scopes `openid profile email` and no post-logout redirects. Register only the exact callback for that environment.
+
+- Production uses `https://janella-cookbook.vercel.app/api/auth/callback/sidequest`.
+- Local development requires an HTTPS tunnel on a non-loopback host. Replace the example host in `https://cookbook.dev.example.com/api/auth/callback/sidequest` with your assigned host.
+- For Preview, assign the stable alias `janella-cookbook-preview-aranlucas-projects.vercel.app` before registering `https://janella-cookbook-preview-aranlucas-projects.vercel.app/api/auth/callback/sidequest`. Leave sign-in disabled on transient hosts. Never share production credentials with previews.
+
+Set these server variables in Vercel per environment or in local `.env`.
+
+| Variable                    | When                      | Value                                                                                                                               |
+| --------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`              | Required to build and run | PostgreSQL connection URL. Give Vercel Preview and Production separate pgvector databases.                                          |
+| `BETTER_AUTH_SECRET`        | Preview and Production    | Generate a separate secret for each environment with `openssl rand -base64 32`. Changing it signs everyone out in that environment. |
+| `BETTER_AUTH_URL`           | Sign-in and MCP           | Canonical origin without the callback path. MCP refuses requests without it.                                                        |
+| `BETTER_AUTH_CLIENT_ID`     | Sign-in                   | Shared Auth client ID.                                                                                                              |
+| `BETTER_AUTH_CLIENT_SECRET` | Sign-in                   | Corresponding confidential client secret.                                                                                           |
+
+## Invite a cook
+
+1. Check whether the cook already has a shared Auth account. If so, reuse it. Otherwise an operator in `sidequest-labs/auth` sets `D1_ACCOUNT_ID`, `D1_DATABASE_ID` and `D1_API_TOKEN` for the intended remote D1 instance and runs `pnpm run create-user cook@example.test "Cook Name"` with the cook's details. Omit `--admin`. Save the generated password in a password manager and deliver it securely to the cook. Auth sends no invitation email.
+2. For a returning cookbook member, complete the mapping below before first sign-in. For a new cook, send the cookbook sign-in link. Their first successful sign-in creates a local member.
+
+## Link existing cooks before cutover
+
+Pause old registration and sign-in during the final mapping. Back up the database. Independently confirm each cook's local `user.id` and shared Auth D1 `user.id` (the OIDC `sub`). Never infer a match from an email or name. Legacy emails were unverified. Keep a private JSON array outside the repo with one entry per user, for example `[{"userId":"local-id","sub":"shared-id"}]`.
+
+With the intended environment's `DATABASE_URL` and any required CA set, preview the count and review the file before applying.
+
+```sh
+node --import jiti/register scripts/link-cooks.ts --file /private/cooks.json
+node --import jiti/register scripts/link-cooks.ts --file /private/cooks.json --write
+```
+
+The transaction adds only missing `sidequest` accounts. Unknown, omitted, duplicate or conflicting mappings abort the operation. Repeat the dry run to confirm zero missing rows. Local IDs, roles, recipe ownership, favorites and recipe-level cooked counts stay in place. Rotate `BETTER_AUTH_SECRET` at cutover to invalidate old sessions. After verifying access, retire the old credential rows and sessions under your retention policy. An unlinked email collision blocks login until the operator resolves it.
+
+## Database and deployment
 
 For a private PostgreSQL certificate, set the server-only `DATABASE_SSL_CA` to the trusted public PEM certificate, including line breaks. Use `sslmode=verify-full` in `DATABASE_URL` and omit other TLS options. The app verifies the certificate and hostname. Leave this setting empty for local development or a provider that uses the system trust store. Keep the private key on the database server.
 
@@ -51,7 +81,7 @@ The Prisma CLI uses its own connection settings. For migrations over a private T
 New accounts are members. An admin is promoted in the database; there is no screen for it, and no request can set a role.
 
 ```sql
-UPDATE "user" SET role = 'admin' WHERE email = 'you@example.com';
+UPDATE "user" SET role = 'admin' WHERE id = 'local-user-id';
 ```
 
 The role is cached in the session for up to five minutes. Sign out and back in to use it at once.
@@ -62,7 +92,7 @@ Recipes saved before accounts have no author, so only an admin can change them a
 
 ```sql
 UPDATE "Recipe"
-SET "createdById" = (SELECT id FROM "user" WHERE email = 'you@example.com')
+SET "createdById" = 'local-user-id'
 WHERE "createdById" IS NULL;
 ```
 
@@ -70,7 +100,7 @@ The old cookbook had one favorite flag shared by everyone. The column (`"Recipe"
 
 ```sql
 INSERT INTO "Favorite" ("userId", "recipeId")
-SELECT (SELECT id FROM "user" WHERE email = 'you@example.com'), id
+SELECT 'local-user-id', id
 FROM "Recipe"
 WHERE "isFavorite"
 ON CONFLICT DO NOTHING;
@@ -78,8 +108,7 @@ ON CONFLICT DO NOTHING;
 
 ## Known limits
 
-- **No password reset and no email verification.** The app sends no email. A member who forgets their password needs a new account or a manual fix in the database. Anyone can sign up with an address they do not own, so an email here proves nothing about a person.
 - **No moderation tools.** An admin can edit or delete any recipe. There is no reporting, blocking or account removal screen. Deleting a `"user"` row keeps their recipes and removes the byline.
-- **Sign-in attempts are rate limited** per client address (three attempts in ten seconds), counted in the database. Recipe sharing itself has no per-member limit.
-- **MCP is separate.** `/api/mcp` still uses its bearer token. Recipes it adds have no author.
+- **Sign-in attempts are rate limited** per client address, counted in the database. Recipe sharing itself has no per-member limit.
+- **MCP is separate.** `/api/mcp` requires a shared Auth JWT for that exact resource with `cookbook:access`. Recipes it adds have no author.
 - **Rating and the cooked count belong to the recipe**, not to each member.

@@ -21,7 +21,8 @@ export const env = createEnv({
       .transform((model) => (model === "auto" ? "auto:fast" : model)),
     // Every supported family has its own versioned index. Keep the legacy option for staged rollback.
     FREELLM_EMBEDDING_MODEL: z.enum(["bge-m3", "embeddinggemma-300m"]).default("bge-m3"),
-    MCP_API_TOKEN: z.string().min(1).optional(),
+    BETTER_AUTH_CLIENT_ID: z.string().min(1).optional(),
+    BETTER_AUTH_CLIENT_SECRET: z.string().min(1).optional(),
     // Signs account sessions. Local development and tests fall back to a fixed value in lib/auth.ts.
     BETTER_AUTH_SECRET:
       process.env.NODE_ENV === "production"
@@ -50,7 +51,8 @@ export const env = createEnv({
     FREELLM_MODEL: process.env.FREELLM_MODEL,
     FREELLM_RECIPE_MODEL: process.env.FREELLM_RECIPE_MODEL,
     FREELLM_EMBEDDING_MODEL: process.env.FREELLM_EMBEDDING_MODEL,
-    MCP_API_TOKEN: process.env.MCP_API_TOKEN,
+    BETTER_AUTH_CLIENT_ID: process.env.BETTER_AUTH_CLIENT_ID,
+    BETTER_AUTH_CLIENT_SECRET: process.env.BETTER_AUTH_CLIENT_SECRET,
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
     BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
     SITE_URL: process.env.SITE_URL,

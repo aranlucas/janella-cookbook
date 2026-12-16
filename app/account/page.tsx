@@ -9,7 +9,7 @@ import { createPageMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = createPageMetadata({
   title: "Your Account | Janella's Kitchen",
-  description: "Change the name on your recipes and your password.",
+  description: "Change the name on your recipes.",
   path: "/account",
   noIndex: true,
 });

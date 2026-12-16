@@ -12,7 +12,6 @@
 - **A shopping list that sticks:** the list is saved on the server, so it survives closing the tab and opens on your phone at the store.
 - **Cook mode:** one step at a time in large type, with the screen kept awake and tap-to-start step timers.
 - **Notes from each cook:** "I made this" asks what you changed and keeps it in the recipe's cooking history, under the member who cooked it. The count is one shared tally today.
-- **Forgotten passwords:** send a reset link by email, and confirm an email address at sign-up. The app sends no email yet.
 - **Keeping the library tidy:** let a member report a recipe, and give admins a screen to remove a recipe or an account. Admins are set in the database today.
 
 ## Later

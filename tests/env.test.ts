@@ -14,7 +14,7 @@ describe("application environment", () => {
       "FREELLM_MODEL",
       "FREELLM_RECIPE_MODEL",
       "FREELLM_EMBEDDING_MODEL",
-      "MCP_API_TOKEN",
+      "BETTER_AUTH_CLIENT_SECRET",
     ]) {
       vi.stubEnv(name, "");
     }
@@ -37,7 +37,7 @@ describe("application environment", () => {
     expect(env.FREELLM_RECIPE_MODEL).toBe("auto:fast");
     expect(env.FREELLM_EMBEDDING_MODEL).toBe("bge-m3");
     expect(env.FREELLM_API_KEY).toBeUndefined();
-    expect(env.MCP_API_TOKEN).toBeUndefined();
+    expect(env.BETTER_AUTH_CLIENT_SECRET).toBeUndefined();
   });
 
   test("parses pool size", async () => {

@@ -11,7 +11,6 @@ import { useSignInHref, useSignOut } from "@/hooks/use-account";
 import { MemberAvatar } from "@/components/member/member-avatar";
 import { useMember } from "@/components/providers/member-context";
 import { buttonVariants } from "@/components/ui/button-variants";
-import { cn } from "@/lib/utils";
 
 interface NavItem {
   readonly href: string;
@@ -94,20 +93,13 @@ export function MobileNav({ navItems }: MobileNavProps) {
               <p className="text-sm text-muted-foreground">
                 Sign in to share recipes and keep favorites.
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid">
                 <Link
                   href={signInHref}
                   onClick={closeMenu}
                   className={buttonVariants({ variant: "outline" })}
                 >
                   Sign in
-                </Link>
-                <Link
-                  href="/sign-up"
-                  onClick={closeMenu}
-                  className={cn(buttonVariants({ variant: "secondary" }))}
-                >
-                  Create account
                 </Link>
               </div>
             </div>

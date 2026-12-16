@@ -187,7 +187,7 @@ export const youtubeImportSchema = z.object({
 export type YouTubeImportSchema = z.infer<typeof youtubeImportSchema>;
 
 /**
- * Limits for the AI routes. Anyone can search, and anyone can create an account to chat or
+ * Limits for the AI routes. Anyone can search, and invited members can chat or
  * estimate nutrition, so each request is capped well above real use.
  */
 export const AI_REQUEST_LIMITS = {
@@ -311,42 +311,15 @@ export const recipeDraftSchema = recipeInputSchema.extend({
   instructions: z.array(instructionSchema.extend({ text: z.string() })),
 });
 
-export const signInSchema = z.object({
-  email: z.string().trim().min(1, "Enter your email").email("Enter a valid email address"),
-  password: z.string().min(1, "Enter your password"),
-});
-
-export type SignInSchema = z.infer<typeof signInSchema>;
-
-const passwordSchema = z
-  .string()
-  .min(8, "Use at least 8 characters")
-  .max(128, "Use 128 characters or fewer");
-
 export const displayNameSchema = z
   .string()
   .trim()
   .min(1, "Enter the name to show on your recipes")
   .max(60, "Use 60 characters or fewer");
 
-export const signUpSchema = z.object({
-  name: displayNameSchema,
-  email: z.string().trim().min(1, "Enter your email").email("Enter a valid email address"),
-  password: passwordSchema,
-});
-
-export type SignUpSchema = z.infer<typeof signUpSchema>;
-
 export const profileSchema = z.object({ name: displayNameSchema });
 
 export type ProfileSchema = z.infer<typeof profileSchema>;
-
-export const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1, "Enter your current password"),
-  newPassword: passwordSchema,
-});
-
-export type ChangePasswordSchema = z.infer<typeof changePasswordSchema>;
 
 /**
  * Where to send a member after signing in. Only same-site paths are followed, so a crafted

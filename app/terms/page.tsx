@@ -18,7 +18,7 @@ export default function TermsPage() {
     {
       id: "accounts",
       title: "Accounts",
-      body: "Reading the library needs no account. Sharing recipes, keeping favorites and using the kitchen assistant do. Keep your password to yourself; you are responsible for what is done with your account.",
+      body: "Reading the library needs no account. Sharing recipes, keeping favorites and using the kitchen assistant do. Membership is by invitation. Keep your shared account secure.",
     },
     {
       id: "contributions",

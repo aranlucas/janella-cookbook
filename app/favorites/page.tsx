@@ -3,7 +3,7 @@ import { Heart } from "lucide-react";
 import { listRecipes, type RecipeCardData } from "@/lib/recipe-queries";
 import { RecipeGrid } from "@/components/recipe/recipe-grid";
 import { AppLayout } from "@/components/layout/app-layout";
-import { ButtonLink } from "@/components/recipe/button-link";
+
 import { EmptyState, RecipeGridSkeleton } from "@/components/layout/page-state";
 import { getViewer } from "@/lib/session";
 import type { Metadata } from "next";
@@ -48,16 +48,6 @@ async function FavoritesList() {
         description="Sign in to keep a list of the recipes you love. It is yours alone; other cooks keep their own."
         actionHref="/sign-in?next=%2Ffavorites"
         actionLabel="Sign in"
-        action={
-          <ButtonLink
-            href="/sign-up?next=%2Ffavorites"
-            variant="outline"
-            size="lg"
-            className="px-5"
-          >
-            Create an account
-          </ButtonLink>
-        }
       />
     );
   }

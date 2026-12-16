@@ -35,7 +35,7 @@ export function JoinBand() {
           <p className="mbs-4 max-w-md text-lg text-accent-foreground/85">
             {member
               ? "Every recipe here is free to read, search and cook, and the cookbook is yours to write in. Bring the next one."
-              : "Every recipe here is free to read, search and cook. Sign in and the cookbook is yours to write in, too."}
+              : "Every recipe here is free to read, search and cook. Invited cooks can sign in to share their recipes."}
           </p>
           {/* The buttons hold their space while the session loads, so the band never jumps. */}
           <div className="mbs-6 flex min-h-10 flex-wrap items-center gap-2.5">
@@ -49,23 +49,13 @@ export function JoinBand() {
                   Share a recipe
                 </ButtonLink>
               ) : (
-                <>
-                  <ButtonLink
-                    href="/sign-up"
-                    size="lg"
-                    className="bg-highlight px-5 text-highlight-foreground hover:bg-highlight/85"
-                  >
-                    Create an account
-                  </ButtonLink>
-                  <ButtonLink
-                    href="/sign-in"
-                    size="lg"
-                    variant="ghost"
-                    className="px-4 text-accent-foreground hover:bg-accent-foreground/10 hover:text-accent-foreground"
-                  >
-                    Sign in
-                  </ButtonLink>
-                </>
+                <ButtonLink
+                  href="/sign-in"
+                  size="lg"
+                  className="bg-highlight px-5 text-highlight-foreground hover:bg-highlight/85"
+                >
+                  Sign in
+                </ButtonLink>
               ))}
           </div>
         </div>
