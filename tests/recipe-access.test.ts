@@ -166,10 +166,10 @@ describe("recipe ownership", () => {
   });
 });
 
-// Sign-up and profile updates pass their request body through this parser. Admins edit every
+// Account creation and profile updates pass their request body through this parser. Admins edit every
 // recipe, so a body that names a role must never be able to grant one.
 describe("the member role", () => {
-  test("sign-up ignores a requested role and every account starts as a member", () => {
+  test("account creation ignores a requested role and every account starts as a member", () => {
     expect(parseUserInput(auth.options, { role: "admin" }, "create")).toMatchObject({
       role: "member",
     });

@@ -18,12 +18,7 @@ import {
 } from "@/components/ui/form";
 import { useSignOut } from "@/hooks/use-account";
 import { authClient } from "@/lib/auth-client";
-import {
-  changePasswordSchema,
-  profileSchema,
-  type ChangePasswordSchema,
-  type ProfileSchema,
-} from "@/lib/validations";
+import { profileSchema, type ProfileSchema } from "@/lib/validations";
 
 interface AccountSettingsProps {
   readonly name: string;
@@ -79,7 +74,6 @@ function ProfileForm({ name, email }: AccountSettingsProps) {
   return (
     <Form {...form}>
       <form
-        // A submit before the page is interactive must never put a password in the address bar.
         method="post"
         onSubmit={(event) => void form.handleSubmit(onSubmit)(event)}
         noValidate
@@ -120,90 +114,6 @@ function ProfileForm({ name, email }: AccountSettingsProps) {
   );
 }
 
-function PasswordForm() {
-  const [failure, setFailure] = useState("");
-  const [isPending, startTransition] = useTransition();
-
-  const form = useForm<ChangePasswordSchema>({
-    resolver: zodResolver(changePasswordSchema),
-    defaultValues: { currentPassword: "", newPassword: "" },
-  });
-
-  const onSubmit = (values: ChangePasswordSchema) => {
-    setFailure("");
-    startTransition(async () => {
-      const result = await authClient.changePassword({ ...values, revokeOtherSessions: true });
-
-      if (result.error) {
-        setFailure(
-          result.error.code === "INVALID_PASSWORD"
-            ? "Your current password is not correct."
-            : (result.error.message ?? "Could not change your password. Try again."),
-        );
-
-        return;
-      }
-
-      form.reset();
-      toast.success("Password changed. Other devices were signed out.");
-    });
-  };
-
-  return (
-    <Form {...form}>
-      <form
-        // A submit before the page is interactive must never put a password in the address bar.
-        method="post"
-        onSubmit={(event) => void form.handleSubmit(onSubmit)(event)}
-        noValidate
-        className="flex flex-col gap-5"
-      >
-        <FormFailure message={failure} />
-        <FormField
-          control={form.control}
-          name="currentPassword"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel className="font-medium">Current password</FormLabel>
-              <FormControl>
-                <Input
-                  {...field}
-                  type="password"
-                  autoComplete="current-password"
-                  className="h-11 bg-background"
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="newPassword"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel className="font-medium">New password</FormLabel>
-              <FormControl>
-                <Input
-                  {...field}
-                  type="password"
-                  autoComplete="new-password"
-                  className="h-11 bg-background"
-                />
-              </FormControl>
-              <FormDescription>At least 8 characters.</FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <Button type="submit" size="lg" disabled={isPending} className="self-start px-5">
-          Change password
-        </Button>
-      </form>
-    </Form>
-  );
-}
-
 export function AccountSettings({ name, email }: AccountSettingsProps) {
   const signOut = useSignOut("/");
 
@@ -214,13 +124,6 @@ export function AccountSettings({ name, email }: AccountSettingsProps) {
           Profile
         </h2>
         <ProfileForm name={name} email={email} />
-      </section>
-
-      <section aria-labelledby="account-password" className="border-bs border-border/70 pbs-8">
-        <h2 id="account-password" className="mbe-4 font-display text-2xl font-semibold sm:text-3xl">
-          Password
-        </h2>
-        <PasswordForm />
       </section>
 
       <section aria-labelledby="account-session" className="border-bs border-border/70 pbs-8">

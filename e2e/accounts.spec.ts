@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { MEMBER, MEMBER_PASSWORD, OTHER_MEMBER, uniqueEmail } from "./support/member";
+import { MEMBER, OTHER_MEMBER } from "./support/member";
 
 async function shareRecipe(page: Page, title: string) {
   await page.goto("/recipes/new");
@@ -15,37 +15,29 @@ async function shareRecipe(page: Page, title: string) {
   return new URL(page.url()).pathname;
 }
 
-// The whole point of an account: a visitor who wants to share is one form away from the intake.
-test("a new cook signs up from the share prompt, lands on the intake, and can sign back in @isolated", async ({
-  page,
+test("public registration and password access are closed @isolated", async ({ page }) => {
+  expect((await page.request.get("/sign-up")).status()).toBe(404);
+  await Promise.all(
+    ["sign-up/email", "sign-in/email"].map(async (path) => {
+      const response = await page.request.post("/api/auth/" + path, {
+        data: { name: "Former cook", email: "former@example.test", password: "test-only-password" },
+      });
+
+      expect(response.status()).toBe(404);
+    }),
+  );
+});
+
+test("a member can sign out and is sent back to the share prompt @isolated", async ({
+  browser,
 }) => {
-  const name = "Nia Tester";
-  const email = uniqueEmail("nia");
-
+  const context = await browser.newContext({ storageState: "playwright/.cache/signout.json" });
+  const page = await context.newPage();
   await page.goto("/recipes/new");
-  await expect(page).toHaveURL(/\/sign-in\?next=%2Frecipes%2Fnew$/);
-  await page.locator("main").getByRole("link", { name: "Create an account" }).click();
-  await page.getByLabel("Name").fill(name);
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(MEMBER_PASSWORD);
-  await page.getByRole("button", { name: "Create account", exact: true }).click();
-
-  await expect(page).toHaveURL(/\/recipes\/new$/);
-  await expect(page.getByRole("heading", { name: "Share a Recipe" })).toBeVisible();
-
-  await page.getByRole("button", { name: `Account menu for ${name}` }).click();
+  await page.getByRole("button", { name: "Account menu for Signout Tester" }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in\?next=%2Frecipes%2Fnew$/);
-
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("not-the-password");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "do not match" })).toBeVisible();
-
-  await page.getByLabel("Password").fill(MEMBER_PASSWORD);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL(/\/recipes\/new$/);
-  await expect(page.getByRole("button", { name: `Account menu for ${name}` })).toBeVisible();
+  await context.close();
 });
 
 // Everyone reads; only the cook who shared a recipe changes it; favorites are each member's own.

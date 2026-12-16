@@ -15,7 +15,6 @@ const linkGroups = [
     heading: "Kitchen",
     links: [
       { href: "/recipes/new", label: "Share a recipe" },
-      { href: "/sign-up", label: "Create an account" },
       { href: "/chat", label: "AI Assistant" },
       { href: "/about", label: "About the kitchen" },
     ],

@@ -23,12 +23,12 @@ export default function PrivacyPage() {
     {
       id: "information",
       title: "Information We Collect",
-      body: "When you create an account we store the name and email address you give us and a hashed version of your password; we never store the password itself. While you are signed in we keep a session cookie in your browser, and a session record with its expiry time, IP address and browser type so you can stay signed in and we can limit abuse. We also store the recipes you share, the recipes you favorite, and how often each recipe has been cooked.",
+      body: "We store your name, email address and account identifier when you sign in through the shared authentication service. While you are signed in we keep a session cookie in your browser, and a session record with its expiry time, IP address and browser type so you can stay signed in and we can limit abuse. We also store the recipes you share, the recipes you favorite, and how often each recipe has been cooked.",
     },
     {
       id: "public",
       title: "What Other People See",
-      body: "The recipes you share are public, and your name appears on them and on your cook page. Your email address, password and favorites are never shown to other members or visitors.",
+      body: "The recipes you share are public, and your name appears on them and on your cook page. Your email address and favorites are never shown to other members or visitors.",
     },
     {
       id: "processing",
@@ -38,7 +38,7 @@ export default function PrivacyPage() {
     {
       id: "removal",
       title: "Changing or Removing Your Data",
-      body: "You can change your name and password on your account page, and edit or delete any recipe you shared. To delete your account and the data tied to it, contact us.",
+      body: "You can change your name on your account page, and edit or delete any recipe you shared. To delete your account and the data tied to it, contact us.",
     },
     {
       id: "contact",

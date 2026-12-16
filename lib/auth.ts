@@ -1,10 +1,11 @@
+import { sharedAuthOptions } from "./upstream-auth";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { env } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 
-// Local development and tests run without configuration. lib/env.ts requires a real secret in production.
+// Local browsing and tests run without a session secret. lib/env.ts requires a real secret in production.
 const DEVELOPMENT_SECRET = "janella-cookbook-development-secret-not-for-production";
 
 const LOCAL_HOSTS = ["localhost", "localhost:*", "127.0.0.1:*", "*.localhost", "*.localhost:*"];
@@ -29,19 +30,29 @@ function resolveBaseUrl(): BetterAuthOptions["baseURL"] {
   return { allowedHosts: deploymentHosts.length > 0 ? deploymentHosts : LOCAL_HOSTS };
 }
 
+const upstream =
+  env.BETTER_AUTH_CLIENT_ID && env.BETTER_AUTH_CLIENT_SECRET
+    ? sharedAuthOptions(env.BETTER_AUTH_CLIENT_ID, env.BETTER_AUTH_CLIENT_SECRET)
+    : undefined;
+
 export const auth = betterAuth({
   appName: "Janella's Kitchen",
   secret: env.BETTER_AUTH_SECRET ?? DEVELOPMENT_SECRET,
   baseURL: resolveBaseUrl(),
   database: prismaAdapter(prisma, { provider: "postgresql" }),
-  emailAndPassword: {
-    enabled: true,
-    minPasswordLength: 8,
-    maxPasswordLength: 128,
-  },
+  ...upstream,
+  disabledPaths: [
+    "/sign-up/email",
+    "/sign-in/email",
+    "/link-social",
+    "/unlink-account",
+    "/change-password",
+    "/set-password",
+  ],
+  advanced: { cookiePrefix: "janella-shared" },
   user: {
     additionalFields: {
-      // Promoted in the database only (docs/accounts.md); sign-up cannot set it.
+      // Promoted in the database only (docs/accounts.md). Clients cannot set it.
       role: { type: "string", required: false, defaultValue: "member", input: false },
     },
   },
@@ -49,8 +60,7 @@ export const auth = betterAuth({
     // Most session reads are answered from a signed cookie instead of the database.
     cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
-  // Open sign-up: counters must be shared by every function instance.
   rateLimit: { storage: "database" },
   // Keep last: lets Server Actions set auth cookies.
-  plugins: [nextCookies()],
+  plugins: [...(upstream?.plugins ?? []), nextCookies()],
 });

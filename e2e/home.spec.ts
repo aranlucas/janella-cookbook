@@ -30,14 +30,15 @@ test.describe("Home page", () => {
     );
   });
 
-  test("displays the newest recipes and invites visitors to join", async ({ page }) => {
+  test("displays the newest recipes and offers sign-in", async ({ page }) => {
     await page.goto("/");
 
     await expect(page.getByRole("heading", { name: "Freshly shared" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "The table is open." })).toBeVisible();
-    await expect(
-      page.locator("main").getByRole("link", { name: "Create an account" }),
-    ).toHaveAttribute("href", "/sign-up");
+    await expect(page.locator("main").getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/sign-in",
+    );
   });
 
   test("header has navigation links", async ({ page }) => {

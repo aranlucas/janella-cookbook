@@ -7,9 +7,36 @@ import type { RecipeWithRelations } from "@/types/recipe";
 import type { JsonObject } from "@/types/json";
 import { z } from "zod";
 
+import { generateKeyPair, exportJWK, SignJWT } from "jose";
+
 const { createRecipeTools } = await import("@/lib/recipe-mcp");
 
-const token = "synthetic-mcp-token";
+const keys = await generateKeyPair("ES256");
+const jwk = await exportJWK(keys.publicKey);
+const now = Math.floor(Date.now() / 1000);
+
+function sign(overrides = {}, key = keys.privateKey) {
+  return new SignJWT({
+    iss: "https://auth.aranlucas.workers.dev/api/auth",
+    aud: "https://cookbook.example/api/mcp",
+    sub: "cook",
+    client_id: "assistant",
+    scope: "cookbook:access",
+    iat: now,
+    exp: now + 900,
+    ...overrides,
+  })
+    .setProtectedHeader({ alg: "ES256", typ: "at+jwt" })
+    .sign(key);
+}
+
+const token = await sign();
+
+function configure() {
+  vi.stubEnv("BETTER_AUTH_URL", "https://cookbook.example");
+  vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ keys: [jwk] })));
+  vi.resetModules();
+}
 
 const timestamp = new Date("2026-01-01T00:00:00Z");
 
@@ -113,6 +140,7 @@ const tools = createRecipeTools(services);
 afterEach(() => {
   vi.resetAllMocks();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   listRecipes.mockResolvedValue({
     recipes: [summary],
@@ -277,32 +305,26 @@ function request(
 }
 
 test.each([
-  { authorization: null, challenge: 'Bearer realm="Janella Cookbook"' },
-  {
-    authorization: "Basic synthetic-mcp-token",
-    challenge: 'Bearer realm="Janella Cookbook"',
-  },
-  {
-    authorization: "Bearer previous-cookbook-token",
-    challenge:
-      'Bearer realm="Janella Cookbook", error="invalid_token", error_description="Update the client Authorization header with the current cookbook token"',
-  },
-])(
-  "the HTTP endpoint challenges $authorization before handling the MCP request",
-  async ({ authorization, challenge }) => {
-    vi.stubEnv("MCP_API_TOKEN", token);
-    vi.resetModules();
+  ["absent", null, 401],
+  ["basic", "Basic token", 401],
+  ["legacy", "Bearer previous", 401],
+  ["issuer", "Bearer " + (await sign({ iss: "other" })), 401],
+  ["audience", "Bearer " + (await sign({ aud: "other" })), 401],
+  ["expired", "Bearer " + (await sign({ exp: now - 300 })), 401],
+  ["scope", "Bearer " + (await sign({ scope: "openid" })), 403],
+  ["signature", "Bearer " + (await sign({}, (await generateKeyPair("ES256")).privateKey)), 401],
+] as const)("rejects invalid MCP credentials (%s)", async (_, authorization, status) => {
+  configure();
+  const { POST } = await import("@/app/api/mcp/route");
+  const response = await POST(request("tools/list", {}, authorization));
+  expect(response.status).toBe(status);
+  expect(response.headers.get("WWW-Authenticate")).toContain(
+    "https://cookbook.example/.well-known/oauth-protected-resource/api/mcp",
+  );
+});
 
-    const { POST } = await import("@/app/api/mcp/route");
-    const response = await POST(request("tools/list", {}, authorization));
-
-    expect(response.status).toBe(401);
-    expect(response.headers.get("WWW-Authenticate")).toBe(challenge);
-  },
-);
-
-test("the endpoint fails closed even with a client token when its server token is missing", async () => {
-  vi.stubEnv("MCP_API_TOKEN", "");
+test("the endpoint fails closed even with a client token when its canonical origin is missing", async () => {
+  vi.stubEnv("BETTER_AUTH_URL", "");
   vi.resetModules();
 
   const { POST } = await import("@/app/api/mcp/route");
@@ -313,8 +335,7 @@ test("the endpoint fails closed even with a client token when its server token i
 });
 
 test("the current bearer token can initialize an MCP connection", async () => {
-  vi.stubEnv("MCP_API_TOKEN", token);
-  vi.resetModules();
+  configure();
 
   const { POST } = await import("@/app/api/mcp/route");
 
@@ -331,8 +352,7 @@ test("the current bearer token can initialize an MCP connection", async () => {
 });
 
 test("stateless GET returns 405 after authentication", async () => {
-  vi.stubEnv("MCP_API_TOKEN", token);
-  vi.resetModules();
+  configure();
 
   const { GET } = await import("@/app/api/mcp/route");
 
@@ -343,4 +363,14 @@ test("stateless GET returns 405 after authentication", async () => {
   );
 
   expect(response.status).toBe(405);
+});
+
+test("MCP discovery identifies the canonical audience and shared issuer", async () => {
+  configure();
+  const { GET } = await import("@/app/.well-known/oauth-protected-resource/api/mcp/route");
+  expect(await GET().json()).toMatchObject({
+    resource: "https://cookbook.example/api/mcp",
+    authorization_servers: ["https://auth.aranlucas.workers.dev/api/auth"],
+    scopes_supported: ["cookbook:access"],
+  });
 });

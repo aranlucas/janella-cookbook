@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { MessageSquare } from "lucide-react";
 import { EmptyState } from "@/components/layout/page-state";
-import { ButtonLink } from "@/components/recipe/button-link";
+
 import { getViewer } from "@/lib/session";
 import { createPageMetadata } from "@/lib/metadata";
 
@@ -51,16 +51,7 @@ export default async function ChatPage({ searchParams }: ChatPageProps) {
             description="Sign in to ask cooking questions, plan meals and order groceries. Every recipe stays open to read without an account."
             actionHref={`/sign-in?next=${next}`}
             actionLabel="Sign in"
-            action={
-              <ButtonLink
-                href={`/sign-up?next=${next}`}
-                variant="outline"
-                size="lg"
-                className="px-5"
-              >
-                Create an account
-              </ButtonLink>
-            }
+
             className="w-full max-w-2xl"
           />
         </main>

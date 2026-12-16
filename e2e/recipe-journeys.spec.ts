@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
-import { z } from "zod";
-import { MEMBER, MEMBER_PASSWORD } from "./support/member";
+
+import { MEMBER } from "./support/member";
 
 test.use({ storageState: MEMBER.state });
 
@@ -70,22 +70,9 @@ test("a second editor can recover a rejected draft alongside the latest recipe @
   await saveManualRecipe(page, title);
   const detail = page.url();
   const edit = `${detail}/edit`;
-  const second = await browser.newPage({ storageState: { cookies: [], origins: [] } });
+  const second = await browser.newPage({ storageState: MEMBER.state });
 
   try {
-    const session = await page.request.get("/api/auth/get-session");
-
-    const { user } = z
-      .object({ user: z.object({ email: z.string() }) })
-      .parse(await session.json());
-
-    const login = await second.request.post("/api/auth/sign-in/email", {
-      headers: { Origin: new URL(detail).origin },
-      data: { email: user.email, password: MEMBER_PASSWORD },
-    });
-
-    expect(login.ok()).toBe(true);
-
     await page.goto(edit);
     await second.goto(edit);
     const ingredient = "Ingredient 1 name";

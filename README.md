@@ -5,11 +5,11 @@
 
 ![Janella Cookbook logo, an open recipe book with a whisk](public/logo-bg.png)
 
-An open recipe library: anyone can read and cook from it, and anyone can create an account to share their own recipes. Save the recipes you cook, import new ones, and find them again when someone asks “What should we make tonight?” Next.js on Vercel; PostgreSQL + pgvector and a [FreeLLMAPI](https://freellmapi-production-1175.up.railway.app) service on Railway.
+An open recipe library: anyone can read and cook from it, and invited cooks can share their own recipes. Save the recipes you cook, import new ones, and find them again when someone asks “What should we make tonight?” Next.js on Vercel; PostgreSQL + pgvector and a [FreeLLMAPI](https://freellmapi-production-1175.up.railway.app) service on Railway.
 
 ## Features
 
-- **Accounts for everyone.** Reading needs no account. Signing up (email and password) lets a cook share recipes, keep their own favorites and use the assistant. Each recipe is edited only by the cook who shared it. See [accounts and access](docs/accounts.md).
+- **Accounts by invitation.** Reading needs no account. Signing in with shared Auth lets a cook share recipes, keep their own favorites and use the assistant. Each recipe is edited only by the cook who shared it. See [accounts and access](docs/accounts.md).
 - **Share recipes** by hand or import a website, YouTube video, pasted text or recipe-card photo. Imports open as an editable draft first.
 - **Recipe pages** hold ingredients, steps, times, notes, rating, who shared it, a “made this” count and estimated nutrition.
 - **Cook pages** (`/cooks/<id>`) list everything one member has shared.
@@ -31,7 +31,7 @@ pnpm dev
 
 Open <https://janella-cookbook.localhost> ([Portless](https://github.com/vercel-labs/portless) may ask for `sudo` on first run).
 
-Accounts work locally without configuration. A production build needs `BETTER_AUTH_SECRET`; see [accounts and access](docs/accounts.md).
+Reading works without an OAuth client. Public sign-up is closed. For sign-in, register a shared Auth web client and set `BETTER_AUTH_URL`, `BETTER_AUTH_CLIENT_ID`, `BETTER_AUTH_CLIENT_SECRET` and `BETTER_AUTH_SECRET`. For invitations and migration, see [accounts and access](docs/accounts.md).
 
 AI features need `FREELLM_API_KEY` in `.env.local` (FreeLLMAPI → Keys → Unified API key). Without it, manual entry, structured website imports and keyword search still work. [.env.example](.env.example) lists every setting; [lib/env.ts](lib/env.ts) validates them.
 
@@ -39,18 +39,7 @@ Embeddings default to `bge-m3`. To switch an existing database from `embeddingge
 
 ## MCP endpoint
 
-Set `MCP_API_TOKEN` to a random secret (`openssl rand -hex 32`) and send it as `Authorization: Bearer <token>`. No server token: 503. Missing or wrong client token: 401. There is no OAuth for this endpoint.
-
-```json
-{
-  "mcpServers": {
-    "janella-cookbook": {
-      "url": "https://janella-cookbook.vercel.app/api/mcp",
-      "headers": { "Authorization": "Bearer <your MCP_API_TOKEN>" }
-    }
-  }
-}
-```
+Connect an OAuth-capable assistant to `https://janella-cookbook.vercel.app/api/mcp`. The client discovers shared Auth at `/.well-known/oauth-protected-resource/api/mcp`, registers and asks the cook to approve `cookbook:access`. Use the endpoint URL as the resource. Static bearer secrets no longer work.
 
 | Tool           | What it does                                                                                                                                                                                                                                  |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -89,4 +78,4 @@ Live import tests need `LIVE_IMPORT_TESTS=1` and a FreeLLMAPI key. For deployed 
 
 ## Access boundary
 
-Reading is public: pages and the read routes (`/api/recipes`, `/api/search`, `/api/filters`, `/api/schema`) need no account. Every write and every route that spends LLM quota (sharing and importing, edit, delete, favorites, the cooked count, `/api/chat`, `/api/nutrition`) needs a signed-in member, and a recipe is changed only by the cook who shared it or an admin. `/api/mcp` checks its own bearer token. The full rules, setup and known limits are in [accounts and access](docs/accounts.md).
+Reading is public: pages and the read routes (`/api/recipes`, `/api/search`, `/api/filters`, `/api/schema`) need no account. Every write and every route that spends LLM quota (sharing and importing, edit, delete, favorites, the cooked count, `/api/chat`, `/api/nutrition`) needs a signed-in member, and a recipe is changed only by the cook who shared it or an admin. `/api/mcp` requires a scoped shared Auth access token. The full rules, setup and known limits are in [accounts and access](docs/accounts.md).

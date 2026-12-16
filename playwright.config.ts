@@ -2,6 +2,12 @@ import { defineConfig, devices } from "@playwright/test";
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${process.env.PORT ?? 3000}`;
 
+const isolatedAuth = {
+  BETTER_AUTH_URL: baseURL,
+  BETTER_AUTH_CLIENT_ID: "",
+  BETTER_AUTH_CLIENT_SECRET: "",
+};
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
@@ -29,8 +35,8 @@ export default defineConfig({
         // Recipe saves schedule embeddings even without credentials. Keep fixture text local.
         env:
           process.env.LIVE_IMPORT_TESTS === "1"
-            ? {}
-            : { FREELLM_BASE_URL: "http://127.0.0.1:1/v1", FREELLM_API_KEY: "" },
+            ? isolatedAuth
+            : { ...isolatedAuth, FREELLM_BASE_URL: "http://127.0.0.1:1/v1", FREELLM_API_KEY: "" },
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,

@@ -23,5 +23,5 @@ export default async function SignInPage({ searchParams }: PageProps) {
     redirect(next);
   }
 
-  return <AuthPage mode="sign-in" next={next} />;
+  return <AuthPage next={next} />;
 }

@@ -2,20 +2,8 @@ import { AuthForm } from "./auth-form";
 import { AppLayout } from "@/components/layout/app-layout";
 
 interface AuthPageProps {
-  readonly mode: "sign-in" | "sign-up";
   readonly next: string;
 }
-
-const COPY = {
-  "sign-in": {
-    title: "Welcome back",
-    lead: "Sign in to share recipes, keep favorites and record what you cook.",
-  },
-  "sign-up": {
-    title: "Pull up a chair",
-    lead: "The library is open to read. An account lets you add to it.",
-  },
-} as const;
 
 const MEMBER_CAN = [
   "Share recipes from a link, a photo, pasted text or your own notes",
@@ -24,20 +12,20 @@ const MEMBER_CAN = [
   "Mark what you cooked and ask the kitchen assistant",
 ];
 
-/** Shared layout for signing in and creating an account. */
-export function AuthPage({ mode, next }: AuthPageProps) {
-  const copy = COPY[mode];
-
+export function AuthPage({ next }: AuthPageProps) {
   return (
     <AppLayout customContent>
       <section className="container grid gap-8 py-8 sm:py-12 lg:grid-cols-12 lg:gap-14 lg:py-16">
         <div className="lg:col-span-5">
           <h1 className="font-display text-5xl leading-display font-semibold text-foreground sm:text-6xl">
-            {copy.title}
+            Welcome back
           </h1>
-          <p className="mbs-3 max-w-md text-lg text-muted-foreground">{copy.lead}</p>
+          <p className="mbs-3 max-w-md text-lg text-muted-foreground">
+            Membership is by invitation. Ask the cookbook operator for access, then sign in with
+            your shared account.
+          </p>
           <div className="mbs-7 max-w-md">
-            <AuthForm mode={mode} next={next} />
+            <AuthForm next={next} />
           </div>
         </div>
 
