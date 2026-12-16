@@ -23,5 +23,31 @@ test.each([
   [mapping, [{ userId: "a", sub: "two" }]],
   [mapping, [{ userId: "a", sub: "another" }]],
 ])("rejects incomplete, duplicate or conflicting links %#", (input, existing) => {
-  expect(() => planLinks(input, users, existing)).toThrow(/Duplicate|Provide exactly|conflict/);
+  expect(() => planLinks(input, users, existing)).toThrow(/Duplicate|Missing local|conflict/);
+});
+
+test("the CLI distinguishes safe mapping errors and redacts unexpected failures", async () => {
+  const { mappingDiagnostic } = await import("@/lib/link-cooks");
+
+  for (const [input, existing, expected] of [
+    [mapping.slice(1), [], "Missing local users or unknown user IDs."],
+    [[mapping[0], { userId: "b", sub: "one" }], [], "Duplicate subject."],
+    [
+      mapping,
+      [{ userId: "a", sub: "two" }],
+      "Existing shared account links conflict with the mapping.",
+    ],
+  ] as const) {
+    let error: unknown;
+
+    try {
+      planLinks([...input], users, [...existing]);
+    } catch (cause) {
+      error = cause;
+    }
+
+    expect(mappingDiagnostic(error instanceof Error ? error : null)).toBe(expected);
+  }
+
+  expect(mappingDiagnostic(new Error("sensitive"))).not.toContain("sensitive");
 });

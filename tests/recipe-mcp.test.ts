@@ -11,11 +11,21 @@ import { generateKeyPair, exportJWK, SignJWT } from "jose";
 
 const { createRecipeTools } = await import("@/lib/recipe-mcp");
 
-const keys = await generateKeyPair("ES256");
-const jwk = await exportJWK(keys.publicKey);
+const keys = await generateKeyPair("RS256");
+const ec = await generateKeyPair("ES256");
+const ed = await generateKeyPair("EdDSA");
+const rs384 = await generateKeyPair("RS384");
+
+const jwks = await Promise.all(
+  [keys, ec, ed, rs384].map(async (pair) => ({
+    ...(await exportJWK(pair.publicKey)),
+    alg: pair === rs384 ? "RS384" : pair === keys ? "RS256" : undefined,
+  })),
+);
+
 const now = Math.floor(Date.now() / 1000);
 
-function sign(overrides = {}, key = keys.privateKey) {
+function sign(overrides = {}, key = keys.privateKey, alg = "RS256") {
   return new SignJWT({
     iss: "https://auth.aranlucas.workers.dev/api/auth",
     aud: "https://cookbook.example/api/mcp",
@@ -26,7 +36,7 @@ function sign(overrides = {}, key = keys.privateKey) {
     exp: now + 900,
     ...overrides,
   })
-    .setProtectedHeader({ alg: "ES256", typ: "at+jwt" })
+    .setProtectedHeader({ alg, typ: "at+jwt" })
     .sign(key);
 }
 
@@ -34,7 +44,7 @@ const token = await sign();
 
 function configure() {
   vi.stubEnv("BETTER_AUTH_URL", "https://cookbook.example");
-  vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ keys: [jwk] })));
+  vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ keys: jwks })));
   vi.resetModules();
 }
 
@@ -304,7 +314,33 @@ function request(
   });
 }
 
+function checkCors(response: Response) {
+  expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
+  expect(response.headers.get("Access-Control-Expose-Headers")).toContain("WWW-Authenticate");
+}
+
+test("browser preflight allows MCP bearer requests without credentials", async () => {
+  const { OPTIONS } = await import("@/app/api/mcp/route");
+  const response = OPTIONS();
+  expect(response.status).toBe(204);
+  checkCors(response);
+  expect(response.headers.get("Access-Control-Allow-Methods")).toContain("POST");
+
+  for (const header of [
+    "Authorization",
+    "Content-Type",
+    "MCP-Protocol-Version",
+    "Mcp-Session-Id",
+    "Last-Event-ID",
+  ]) {
+    expect(response.headers.get("Access-Control-Allow-Headers")).toContain(header);
+  }
+});
+
 test.each([
+  ["ES256", "Bearer " + (await sign({}, ec.privateKey, "ES256")), 401],
+  ["EdDSA", "Bearer " + (await sign({}, ed.privateKey, "EdDSA")), 401],
+  ["RS384", "Bearer " + (await sign({}, rs384.privateKey, "RS384")), 401],
   ["absent", null, 401],
   ["basic", "Basic token", 401],
   ["legacy", "Bearer previous", 401],
@@ -312,12 +348,13 @@ test.each([
   ["audience", "Bearer " + (await sign({ aud: "other" })), 401],
   ["expired", "Bearer " + (await sign({ exp: now - 300 })), 401],
   ["scope", "Bearer " + (await sign({ scope: "openid" })), 403],
-  ["signature", "Bearer " + (await sign({}, (await generateKeyPair("ES256")).privateKey)), 401],
+  ["signature", "Bearer " + (await sign({}, (await generateKeyPair("RS256")).privateKey)), 401],
 ] as const)("rejects invalid MCP credentials (%s)", async (_, authorization, status) => {
   configure();
   const { POST } = await import("@/app/api/mcp/route");
   const response = await POST(request("tools/list", {}, authorization));
   expect(response.status).toBe(status);
+  checkCors(response);
   expect(response.headers.get("WWW-Authenticate")).toContain(
     "https://cookbook.example/.well-known/oauth-protected-resource/api/mcp",
   );
@@ -347,6 +384,7 @@ test("the current bearer token can initialize an MCP connection", async () => {
     }),
   );
 
+  checkCors(response);
   expect(response.status).toBe(200);
   expect(await response.text()).toContain('"name":"janella-cookbook"');
 });

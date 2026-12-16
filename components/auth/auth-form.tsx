@@ -17,7 +17,7 @@ export function AuthForm({ next }: AuthFormProps) {
       setError("");
 
       try {
-        const result = await authClient.signIn.social({ provider: "aran-auth", callbackURL: next });
+        const result = await authClient.signIn.social({ provider: "sidequest", callbackURL: next });
 
         if (result.error) {
           setError(result.error.message ?? "Sign-in failed.");

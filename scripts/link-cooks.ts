@@ -2,7 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { prisma } from "../lib/prisma";
-import { mappingSchema, planLinks } from "../lib/link-cooks";
+import { mappingSchema, planLinks, MappingError, mappingDiagnostic } from "../lib/link-cooks";
 
 const { values } = parseArgs({
   options: { file: { type: "string" }, write: { type: "boolean", default: false } },
@@ -16,10 +16,10 @@ try {
   const parsed = mappingSchema.safeParse(JSON.parse(await readFile(values.file, "utf8")));
 
   if (!parsed.success) {
-    throw new Error("Expected an array of userId and sub pairs.");
+    throw new MappingError("Expected an array of userId and sub pairs.");
   }
 
-  const providerId = "aran-auth";
+  const providerId = "sidequest";
 
   const count = await prisma.$transaction(
     async (tx) => {
@@ -57,10 +57,8 @@ try {
   );
 
   console.warn(values.write ? "Links inserted:" : "Dry run, links to insert:", count);
-} catch {
-  console.error(
-    "Mapping failed. Check the file, complete one-to-one coverage, existing links and database connection.",
-  );
+} catch (error) {
+  console.error("Mapping failed.", mappingDiagnostic(error instanceof Error ? error : null));
   process.exitCode = 1;
 } finally {
   await prisma.$disconnect();

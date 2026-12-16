@@ -18,7 +18,7 @@ const mcpHandler = createMcpHandler(registerRecipeTools, {
   maxSubscriptions: 0,
 });
 
-function handler(request: Request) {
+function handleProtectedRequest(request: Request) {
   if (!resource) {
     return Response.json({ error: "Set BETTER_AUTH_URL to enable MCP." }, { status: 503 });
   }
@@ -32,7 +32,7 @@ function handler(request: Request) {
       jwksUrl: issuer + "/jwks",
       requiredScopes: [scope],
       jwtVerifyOptions: {
-        algorithms: ["RS256", "ES256", "EdDSA"],
+        algorithms: ["RS256"],
         typ: "at+jwt",
         requiredClaims: ["sub", "client_id", "scope", "iat", "exp"],
       },
@@ -56,6 +56,33 @@ function handler(request: Request) {
       return mcpHandler(Object.assign(verified, { auth }));
     },
   )(request);
+}
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Expose-Headers": "WWW-Authenticate, Mcp-Session-Id",
+};
+
+export function OPTIONS() {
+  return new Response(null, {
+    status: 204,
+    headers: {
+      ...cors,
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers":
+        "Authorization, Content-Type, MCP-Protocol-Version, Mcp-Session-Id, Last-Event-ID",
+    },
+  });
+}
+
+async function handler(request: Request) {
+  const response = await handleProtectedRequest(request);
+
+  for (const [name, value] of Object.entries(cors)) {
+    response.headers.set(name, value);
+  }
+
+  return response;
 }
 
 export { handler as GET, handler as POST };
