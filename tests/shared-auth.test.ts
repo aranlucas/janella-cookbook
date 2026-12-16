@@ -7,7 +7,7 @@ import { generateKeyPair, exportJWK, SignJWT } from "jose";
 import { sharedAuthOptions } from "@/lib/upstream-auth";
 
 const issuer = "https://auth.aranlucas.workers.dev/api/auth";
-const origin = "http://localhost:3000";
+const origin = "https://janella-cookbook.vercel.app";
 const rsa = await generateKeyPair("RS256");
 
 afterEach(() => vi.unstubAllGlobals());
@@ -19,28 +19,42 @@ async function runCallback(scenario: string) {
   const advertised = ["issuer", "retry"].includes(scenario) ? "https://other.example" : issuer;
 
   const userInfo = vi.fn(() =>
-    Response.json({ sub: "subject", email: "test@example.org", name: "Test" }),
+    Response.json({
+      sub: scenario === "mismatch" ? "other" : "subject",
+      email: scenario === "no-email" ? undefined : "test@example.org",
+      name: "Test",
+    }),
   );
 
   let discoveries = 0;
   let nonce = "";
-  vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
 
     if (url === issuer + "/jwks") {
       return Response.json({ keys: [jwk] });
     }
 
-    if (url === issuer + "/userinfo") {
+    if (url === issuer + "/oauth2/userinfo") {
+      if (new Request(input, init).headers.get("authorization") !== "Bearer test") {
+        return new Response(null, { status: 401 });
+      }
+
       return userInfo();
     }
 
     if (url === issuer + "/token") {
+      const request = new Request(input, init);
+
+      if (
+        new URLSearchParams(await request.text()).has("client_secret") ||
+        request.headers.get("authorization") !== "Basic " + btoa("client:secret")
+      ) {
+        return Response.json({ error: "invalid_client" }, { status: 401 });
+      }
+
       const idToken = await new SignJWT({
         nonce: scenario === "nonce" ? "wrong" : nonce,
-        name: "Test",
-        email: scenario === "no-email" ? undefined : "test@example.org",
-        email_verified: true,
       })
         .setProtectedHeader({ alg })
         .setSubject("subject")
@@ -68,7 +82,7 @@ async function runCallback(scenario: string) {
 
     return Response.json({
       issuer: advertised,
-      userinfo_endpoint: issuer + "/userinfo",
+      userinfo_endpoint: issuer + "/oauth2/userinfo",
       jwks_uri: issuer + "/jwks",
       authorization_endpoint: issuer + "/authorize",
       token_endpoint: issuer + "/token",
@@ -145,11 +159,11 @@ test.each(["issuer", "retry"])(
   },
 );
 
-test.each(["nonce", "collision", "signature", "no-email", "RS384", "ES256", "missing"])(
+test.each(["nonce", "collision", "signature", "mismatch", "RS384", "ES256", "missing"])(
   "rejects %s",
   async (scenario) => {
     const { db, userInfo } = await runCallback(scenario);
-    expect(userInfo).not.toHaveBeenCalled();
+    expect(userInfo).toHaveBeenCalledTimes(["collision", "mismatch"].includes(scenario) ? 1 : 0);
     expect(db.session).toHaveLength(0);
     expect(db.account).toHaveLength(0);
   },
@@ -175,4 +189,24 @@ test("missing web client configuration refuses sign-in before discovery", async 
   expect(response.status).toBe(503);
   expect(await response.text()).toContain("BETTER_AUTH_CLIENT_ID");
   expect(fetcher).not.toHaveBeenCalled();
+});
+
+test("rejects body credentials even alongside Basic", async () => {
+  await runCallback("valid");
+
+  const rejection = await fetch(issuer + "/token", {
+    method: "POST",
+    headers: { Authorization: "Basic " + btoa("client:secret") },
+    body: new URLSearchParams({ client_secret: "secret" }),
+  });
+
+  expect(rejection.status).toBe(401);
+  expect(await rejection.json()).toEqual({ error: "invalid_client" });
+});
+
+test("missing email uses an unverified placeholder", async () => {
+  const { db } = await runCallback("no-email");
+  expect(db.user).toMatchObject([
+    { email: "subject@users.sidequest.invalid", emailVerified: false, name: "Test" },
+  ]);
 });

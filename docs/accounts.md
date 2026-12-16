@@ -30,10 +30,10 @@ An expired session during a save returns an error in place and keeps the draft; 
 
 Better Auth keeps users, roles and sessions in cookbook PostgreSQL. The only provider is `sidequest`. Any shared Auth user can join on first sign-in. Signing out ends the cookbook session only.
 
-At [Auth operator](https://auth.aranlucas.workers.dev/account/operator), choose **Create client** for each environment. Use confidential web clients, authorization code with PKCE, `client_secret_post`, scopes `openid profile email` and no post-logout redirects. Register only the exact callback for that environment.
+At [Auth operator](https://auth.aranlucas.workers.dev/account/operator), choose **Create client** for each environment. Use confidential web clients, authorization code with PKCE, `client_secret_basic`, scopes `openid profile email` and no post-logout redirects. Register only the exact callback for that environment.
 
 - Production uses `https://janella-cookbook.vercel.app/api/auth/callback/sidequest`.
-- Local Portless uses `https://janella-cookbook.localhost/api/auth/callback/sidequest`. For direct Next development use `http://localhost:3000/api/auth/callback/sidequest`.
+- Local development requires an HTTPS tunnel on a non-loopback host. Replace the example host in `https://cookbook.dev.example.com/api/auth/callback/sidequest` with your assigned host.
 - For Preview, assign the stable alias `janella-cookbook-preview-aranlucas-projects.vercel.app` before registering `https://janella-cookbook-preview-aranlucas-projects.vercel.app/api/auth/callback/sidequest`. Leave sign-in disabled on transient hosts. Never share production credentials with previews.
 
 Set these server variables in Vercel per environment or in local `.env`.

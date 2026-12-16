@@ -8,7 +8,7 @@ export const issuer = "https://auth.aranlucas.workers.dev/api/auth";
 
 const profile = z.object({
   sub: z.string().min(1),
-  email: z.email(),
+  email: z.email().nullish(),
   name: z.string().optional(),
   email_verified: z.boolean().optional(),
   picture: z.string().nullish(),
@@ -25,33 +25,48 @@ export function sharedAuthOptions(clientId: string, clientSecret: string) {
             providerId: "sidequest",
             clientId,
             clientSecret,
-            tokenEndpointAuth: { method: "client_secret_post" },
+            authentication: "basic",
             discoveryUrl: issuer + "/.well-known/openid-configuration",
             scopes: ["openid", "profile", "email"],
             pkce: true,
             requireIdTokenVerification: true,
             // genericOAuth verifies the signature and nonce before invoking this
             // hook for ID tokens. Never fall back to an access-token profile.
-            getUserInfo({ idToken }) {
-              if (!idToken) {
-                return Promise.resolve(null);
+            async getUserInfo({ idToken, accessToken }) {
+              if (!idToken || !accessToken) {
+                return null;
               }
 
-              const claims = profile.safeParse(decodeJwt(idToken));
+              const { sub } = decodeJwt(idToken);
 
-              if (!claims.success) {
-                return Promise.resolve(null);
+              if (!sub) {
+                return null;
               }
 
-              const { sub, email, name, email_verified, picture } = claims.data;
-
-              return Promise.resolve({
-                sub,
-                email,
-                name: name ?? "",
-                emailVerified: email_verified === true,
-                image: picture ?? undefined,
+              const response = await fetch(issuer + "/oauth2/userinfo", {
+                headers: { Authorization: "Bearer " + accessToken },
+                redirect: "error",
               });
+
+              if (!response.ok) {
+                return null;
+              }
+
+              const info = profile.safeParse(await response.json());
+
+              if (!info.success || info.data.sub !== sub) {
+                return null;
+              }
+
+              const { email, name, email_verified, picture } = info.data;
+
+              return {
+                sub,
+                email: email ?? sub + "@users.sidequest.invalid",
+                name: name ?? "",
+                emailVerified: !!email && email_verified === true,
+                image: picture ?? undefined,
+              };
             },
             disableProviderLogout: true,
           },
