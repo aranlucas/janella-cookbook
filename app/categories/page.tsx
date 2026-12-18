@@ -121,7 +121,7 @@ export default async function CategoriesPage() {
                   {group.map((category) => (
                     <li key={category.name} className="border-be border-border/70">
                       <Link
-                        href={`/recipes?category=${encodeURIComponent((category.value ?? category.name).toLowerCase())}`}
+                        href={`/?category=${encodeURIComponent((category.value ?? category.name).toLowerCase())}`}
                         className="group flex items-baseline justify-between gap-4 py-3"
                       >
                         <span

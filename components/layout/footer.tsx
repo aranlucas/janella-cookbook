@@ -6,7 +6,7 @@ const linkGroups = [
   {
     heading: "Explore",
     links: [
-      { href: "/recipes", label: "All Recipes" },
+      { href: "/", label: "All Recipes" },
       { href: "/categories", label: "By Category" },
       { href: "/favorites", label: "Favorites" },
     ],

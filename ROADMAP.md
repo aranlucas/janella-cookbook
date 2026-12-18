@@ -24,6 +24,6 @@
 
 - `/api/search` accepts `filters.tags` but ignores them.
 - Cuisine filters still compare names case-sensitively.
-- When hybrid ranking combines matching vectors and keywords, `?q=` on `/recipes` can truncate later pages.
+- When hybrid ranking combines matching vectors and keywords, `?q=` on the home page can truncate later pages.
 - `/search` shows only the first 20 results and has no next page.
 - `/api/chat` builds its OAuth redirect URL from the request `Host` header and accepts an unlimited number of messages.

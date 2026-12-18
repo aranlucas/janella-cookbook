@@ -35,7 +35,7 @@ test("save, reopen and alphabetically browse matching recipes @isolated", async 
   await expect(page.getByText("Toast gently.", { exact: true })).toBeVisible();
   await saveManualRecipe(page, `Apple ${marker}`);
 
-  await page.goto(`/recipes?q=${marker}&sort=title`);
+  await page.goto(`/?q=${marker}&sort=title`);
   await expect(page.locator("main h3")).toHaveText([`Apple ${marker}`, `Zebra ${marker}`]);
   await page.getByRole("heading", { name: `Apple ${marker}`, exact: true }).click();
   await expect(page.getByText("Toast gently.", { exact: true })).toBeVisible();

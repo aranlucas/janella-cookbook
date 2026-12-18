@@ -72,7 +72,7 @@ export function RecipeMeta({
         )}
         {course && (
           <Link
-            href={`/recipes?category=${course.toLowerCase()}`}
+            href={`/?category=${course.toLowerCase()}`}
             className="underline decoration-border underline-offset-4 transition-colors hover:text-primary hover:decoration-primary"
           >
             {capitalize(course)}
@@ -80,7 +80,7 @@ export function RecipeMeta({
         )}
         {cuisine && (
           <Link
-            href={`/recipes?category=${encodeURIComponent(cuisine.toLowerCase())}`}
+            href={`/?category=${encodeURIComponent(cuisine.toLowerCase())}`}
             className="underline decoration-border underline-offset-4 transition-colors hover:text-primary hover:decoration-primary"
           >
             {cuisine}

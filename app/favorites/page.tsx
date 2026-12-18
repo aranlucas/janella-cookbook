@@ -60,7 +60,7 @@ async function FavoritesList() {
         icon={Heart}
         title="No favorites yet"
         description="Open a recipe and press Favorite to keep it here."
-        actionHref="/recipes"
+        actionHref="/"
         actionLabel="Browse Recipes"
       />
     );

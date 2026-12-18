@@ -12,7 +12,7 @@ test.describe("Categories page", () => {
   test("displays category cards or empty state", async ({ page }) => {
     await page.goto("/categories");
 
-    const categoryCards = page.locator('a[href^="/recipes?category="]');
+    const categoryCards = page.locator('a[href^="/?category="]');
     const emptyState = page.getByText(/No categories/i);
 
     await expect(categoryCards.first().or(page.getByText(/No categories/i))).toBeVisible();
@@ -25,7 +25,7 @@ test.describe("Categories page", () => {
   test("clicking a category navigates to filtered recipes", async ({ page }) => {
     await page.goto("/categories");
 
-    const firstCategory = page.locator('a[href^="/recipes?category="]').first();
+    const firstCategory = page.locator('a[href^="/?category="]').first();
     await expect(firstCategory.or(page.getByText(/No categories/i))).toBeVisible();
     const hasCategories = (await firstCategory.count()) > 0;
 
@@ -49,7 +49,7 @@ test.describe("Categories page", () => {
 
     await firstCategory.click();
     await page.waitForURL(`**${href}`);
-    await expect(page).toHaveURL(/\/recipes\?category=/);
+    await expect(page).toHaveURL(/\/\?category=/);
     // The destination lists the same recipes the card counted, not text matches.
     await expect(
       page.getByText(
@@ -61,7 +61,7 @@ test.describe("Categories page", () => {
   test("category cards show recipe counts", async ({ page }) => {
     await page.goto("/categories");
 
-    const categoryCards = page.locator('a[href^="/recipes?category="]');
+    const categoryCards = page.locator('a[href^="/?category="]');
     await expect(categoryCards.first().or(page.getByText(/No categories/i))).toBeVisible();
     const hasCategories = (await categoryCards.count()) > 0;
 

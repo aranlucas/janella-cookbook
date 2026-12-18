@@ -49,7 +49,7 @@ export default function AboutPage() {
             <ButtonLink href="/recipes/new" size="lg" className="px-5">
               Share a recipe
             </ButtonLink>
-            <ButtonLink href="/recipes" variant="outline" size="lg" className="px-5">
+            <ButtonLink href="/" variant="outline" size="lg" className="px-5">
               Browse the library
             </ButtonLink>
           </div>

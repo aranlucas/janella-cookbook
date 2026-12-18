@@ -122,7 +122,7 @@ export default async function CookPage({ params, searchParams }: PageProps) {
             icon={BookOpen}
             title="No recipes shared yet"
             description={`${cook.name} has not shared a recipe yet.`}
-            actionHref="/recipes"
+            actionHref="/"
             actionLabel="Browse the library"
           />
         )}
