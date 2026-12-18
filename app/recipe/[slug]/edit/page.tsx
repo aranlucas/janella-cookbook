@@ -69,7 +69,7 @@ export default async function EditRecipePage({ params }: PageProps) {
         contentMaxWidth="4xl"
         breadcrumbs={[
           { label: "Home", href: "/" },
-          { label: "Recipes", href: "/recipes" },
+          { label: "Recipes", href: "/" },
           { label: recipe.title, href: `/recipe/${recipe.slug}` },
           { label: "Edit", active: true },
         ]}
@@ -95,7 +95,7 @@ export default async function EditRecipePage({ params }: PageProps) {
       contentMaxWidth="4xl"
       breadcrumbs={[
         { label: "Home", href: "/" },
-        { label: "Recipes", href: "/recipes" },
+        { label: "Recipes", href: "/" },
         { label: recipe.title, href: `/recipe/${recipe.slug}` },
         { label: "Edit", active: true },
       ]}

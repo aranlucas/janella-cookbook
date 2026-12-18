@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 test.describe("Navigation", () => {
   test("header logo navigates to home", async ({ page }) => {
-    await page.goto("/recipes");
+    await page.goto("/about");
 
     const logoLink = page.locator('header a[href="/"]');
     await logoLink.click();
@@ -29,17 +29,9 @@ test.describe("Navigation", () => {
     await expect(page.getByRole("button", { name: "Continue with shared auth" })).toBeVisible();
   });
 
-  test("quick tag on home navigates to recipes with query", async ({ page }) => {
-    await page.goto("/");
-
-    await page.locator('a[href="/recipes?q=Pasta"]').first().click();
-    await expect(page).toHaveURL(/\/recipes\?q=Pasta/);
-  });
-
   test("all core pages return 200", async ({ request }) => {
     const routes = [
       "/",
-      "/recipes",
       "/search",
       "/categories",
       "/favorites",

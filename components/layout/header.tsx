@@ -12,7 +12,7 @@ import { UserMenu } from "./user-menu";
 import { ShoppingListDrawer } from "@/components/shopping/shopping-list-drawer";
 
 const navItems = [
-  { href: "/recipes", label: "Recipes" },
+  { href: "/", label: "Recipes" },
   { href: "/categories", label: "Categories" },
   { href: "/favorites", label: "Favorites" },
   { href: "/chat", label: "AI Assistant" },

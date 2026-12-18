@@ -120,7 +120,7 @@ export type RecipeListInput = Readonly<z.infer<typeof recipeListSchema>>;
 export const mcpListRecipesSchema = recipeListSchema;
 
 /**
- * `/recipes?category=` links carry a lowercased course enum or cuisine value.
+ * `/?category=` links carry a lowercased course enum or cuisine value.
  * Resolve them to structured filters so browsing matches category counts.
  */
 export const recipeCategorySchema = z

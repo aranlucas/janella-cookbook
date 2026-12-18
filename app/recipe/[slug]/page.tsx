@@ -108,7 +108,7 @@ export default async function RecipePage({ params }: PageProps) {
           container={false}
           items={[
             { label: "Home", href: "/" },
-            { label: "Recipes", href: "/recipes" },
+            { label: "Recipes", href: "/" },
             { label: recipe.title, active: true },
           ]}
           className="min-w-0 [&_[data-slot=breadcrumb-list]]:text-sm"
@@ -192,7 +192,7 @@ export default async function RecipePage({ params }: PageProps) {
               {recipe.tags.map((tag) => (
                 <li key={tag.id}>
                   <Link
-                    href={`/recipes?q=${encodeURIComponent(tag.name)}`}
+                    href={`/?q=${encodeURIComponent(tag.name)}`}
                     className="inline-flex rounded-full border border-border px-2.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
                   >
                     {tag.name}

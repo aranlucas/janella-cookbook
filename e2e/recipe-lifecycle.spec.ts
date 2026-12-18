@@ -77,7 +77,7 @@ test("a saved recipe survives retries and supports search, favorites, cooking an
   await page.keyboard.press("Escape");
   await page.goto("/favorites");
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
-  await page.goto(`/recipes?q=${ingredient}`);
+  await page.goto(`/?q=${ingredient}`);
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible({
     timeout: 15000,
   });

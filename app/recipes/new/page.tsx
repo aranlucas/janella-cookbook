@@ -31,7 +31,7 @@ export default async function AddRecipePage({ searchParams }: AddRecipePageProps
       contentMaxWidth="5xl"
       breadcrumbs={[
         { label: "Home", href: "/" },
-        { label: "Recipes", href: "/recipes" },
+        { label: "Recipes", href: "/" },
         { label: "New Recipe", active: true },
       ]}
       title="Share a Recipe"

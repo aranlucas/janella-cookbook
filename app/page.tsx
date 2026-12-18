@@ -1,318 +1,214 @@
 import { Suspense } from "react";
+import { Search } from "lucide-react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { prisma } from "@/lib/prisma";
-import { AppLayout } from "@/components/layout/app-layout";
+import {
+  browseRecipes,
+  isSortOption,
+  RECIPES_PER_PAGE,
+  SORT_OPTIONS,
+  type SortOption,
+} from "@/lib/recipe-browse";
 import { SearchBar } from "@/components/search/search-bar";
 import { RecipeGrid } from "@/components/recipe/recipe-grid";
-import { RecipeCard } from "@/components/recipe/recipe-card";
-import { RecipeImage } from "@/components/ui/recipe-image";
-import { JoinBand } from "@/components/home/join-band";
-import { recipeCardSelect, type RecipeCardData } from "@/lib/recipe-queries";
-import { cn } from "@/lib/utils";
-import type { Course, Recipe } from "@/types/recipe";
+import { ButtonLink } from "@/components/recipe/button-link";
+import { PaginationControls } from "@/components/recipe/pagination-controls";
+import { EmptyState, RecipeGridSkeleton } from "@/components/layout/page-state";
+import { AppLayout } from "@/components/layout/app-layout";
 import type { Metadata } from "next";
 import { createPageMetadata } from "@/lib/metadata";
+import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = createPageMetadata({
-  title: "Janella's Kitchen - A cookbook everyone writes",
-  description:
-    "An open recipe library. Read and cook from every recipe, then sign in to share your own.",
-  path: "/",
-});
-
-// Revalidate every 24 hours, or on-demand via revalidatePath("/")
 export const revalidate = 86400;
 
-const QUICK_SEARCHES = ["Breakfast", "Pasta", "Dessert", "Vegan", "Quick & Easy"];
-
-// Meal order reads more naturally than alphabetical or by count
-const COURSE_ORDER: readonly Course[] = [
-  "BREAKFAST",
-  "LUNCH",
-  "DINNER",
-  "APPETIZER",
-  "SIDE",
-  "SAUCE",
-  "BREAD",
-  "SNACK",
-  "DESSERT",
-  "DRINK",
-];
-
-// Enough names to show who cooks here without turning the home page into a directory.
-const COOKS_SHOWN = 12;
-
-interface Cook {
-  readonly id: string;
-  readonly name: string;
-  readonly count: number;
+interface RecipesPageProps {
+  readonly searchParams: Promise<{
+    readonly q?: string;
+    readonly category?: string;
+    readonly page?: string;
+    readonly sort?: string;
+  }>;
 }
 
-interface CourseCount {
-  readonly course: Course;
-  readonly count: number;
-}
+type RecipeListProps = {
+  readonly query?: string;
+  readonly category?: string;
+  readonly page: number;
+  readonly sort: SortOption;
+};
 
-interface MostCookedProps {
-  readonly recipe: Pick<Recipe, "slug" | "imageUrl" | "title" | "cookCount">;
-}
+export async function generateMetadata({ searchParams }: RecipesPageProps): Promise<Metadata> {
+  const { q, category, sort } = await searchParams;
+  const normalizedSort: SortOption = isSortOption(sort) ? sort : "recent";
 
-interface SectionHeadingProps {
-  readonly title: string;
-  readonly href?: string;
-  readonly linkLabel?: string;
-}
+  const title = category
+    ? `${category.charAt(0).toUpperCase() + category.slice(1)} Recipes | Cookbook`
+    : q
+      ? `Search: "${q}" | Cookbook`
+      : "All Recipes | Cookbook";
 
-interface HomeData {
-  readonly recent: RecipeCardData[];
-  readonly mostCooked: MostCookedProps["recipe"] | null;
-  readonly courses: readonly CourseCount[];
-  readonly cooks: readonly Cook[];
-  readonly recipeCount: number;
-}
+  const description = category
+    ? `Browsing all ${category.toLowerCase()} recipes.`
+    : q
+      ? `Search results for "${q}" in the library.`
+      : "Explore the complete collection of tried and true favorites.";
 
-async function getHomeData(): Promise<HomeData> {
-  try {
-    const [recent, mostCooked, courseCounts, recipeCount, topCooks] = await Promise.all([
-      prisma.recipe.findMany({
-        select: recipeCardSelect,
-        orderBy: { createdAt: "desc" },
-        take: 9,
-      }),
-      prisma.recipe.findFirst({
-        select: { slug: true, title: true, imageUrl: true, cookCount: true },
-        where: { imageUrl: { not: null }, cookCount: { gt: 0 } },
-        orderBy: [{ cookCount: "desc" }, { updatedAt: "desc" }],
-      }),
-      prisma.recipe.groupBy({
-        by: ["course"],
-        _count: true,
-        where: { course: { not: null } },
-      }),
-      prisma.recipe.count(),
-      // Names only: this list is public.
-      prisma.user.findMany({
-        where: { recipes: { some: {} } },
-        select: { id: true, name: true, _count: { select: { recipes: true } } },
-        orderBy: [{ recipes: { _count: "desc" } }, { createdAt: "asc" }],
-        take: COOKS_SHOWN,
-      }),
-    ]);
+  const query = new URLSearchParams();
 
-    const cooks = topCooks.map((cook) => {
-      const { _count: counts } = cook;
-
-      return { id: cook.id, name: cook.name, count: counts.recipes };
-    });
-
-    const courses = COURSE_ORDER.flatMap((course) => {
-      const match = courseCounts.find((entry) => entry.course === course);
-
-      if (!match) {
-        return [];
-      }
-
-      const { _count: count } = match;
-
-      return [{ course, count }];
-    });
-
-    return { recent, mostCooked, courses, cooks, recipeCount };
-  } catch (error) {
-    console.error("Error fetching home page data:", error);
-
-    return { recent: [], mostCooked: null, courses: [], cooks: [], recipeCount: 0 };
+  if (q) {
+    query.set("q", q);
   }
+
+  if (category) {
+    query.set("category", category);
+  }
+
+  if (normalizedSort !== "recent") {
+    query.set("sort", normalizedSort);
+  }
+
+  const queryString = query.toString();
+
+  return createPageMetadata({
+    title,
+    description,
+    path: queryString ? `/?${queryString}` : "/",
+  });
 }
 
-function formatCourse(course: Course): string {
-  return course.charAt(0) + course.slice(1).toLowerCase();
-}
+async function RecipeList({ query, category, page, sort }: RecipeListProps) {
+  const { recipes, total } = await browseRecipes({ query, category, page, sort });
 
-function MostCooked({ recipe }: MostCookedProps) {
+  if (recipes.length === 0) {
+    return (
+      <EmptyState
+        icon={Search}
+        title="No recipes found"
+        description={
+          query
+            ? `We couldn't find anything matching "${query}".`
+            : "Try adjusting your filters or search terms."
+        }
+        action={
+          <ButtonLink href="/" variant="outline" size="lg" className="px-5">
+            View All Recipes
+          </ButtonLink>
+        }
+      />
+    );
+  }
+
+  const totalPages = Math.ceil(total / RECIPES_PER_PAGE);
+  const baseParams = new URLSearchParams();
+
+  if (query) {
+    baseParams.set("q", query);
+  }
+
+  if (category) {
+    baseParams.set("category", category);
+  }
+
+  if (sort !== "recent") {
+    baseParams.set("sort", sort);
+  }
+
+  const baseQuery = baseParams.toString();
+  const baseUrl = baseQuery ? `/?${baseQuery}` : "/";
+
+  const firstShown = (page - 1) * RECIPES_PER_PAGE + 1;
+  const lastShown = firstShown + recipes.length - 1;
+
   return (
-    <Link
-      href={`/recipe/${recipe.slug}`}
-      className="group block rounded-3xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-safe:animate-in motion-safe:delay-200 motion-safe:duration-700 motion-safe:fill-mode-both motion-safe:fade-in"
-    >
-      <figure>
-        <div className="relative aspect-4/3 overflow-hidden rounded-3xl bg-muted lg:aspect-5/4">
-          <RecipeImage
-            src={recipe.imageUrl}
-            alt={recipe.title}
-            priority
-            sizes="(max-width: 1024px) 100vw, 40vw"
-            className="size-full object-cover transition-transform duration-700 ease-out group-hover:scale-103"
-          />
-        </div>
-        <figcaption className="flex items-baseline justify-between gap-4 pbs-3">
-          <span className="font-display text-xl leading-tight font-semibold transition-colors group-hover:text-primary sm:text-2xl">
-            {recipe.title}
-          </span>
-          <span className="shrink-0 text-sm text-muted-foreground">
-            Cooked {recipe.cookCount} {recipe.cookCount === 1 ? "time" : "times"}
-          </span>
-        </figcaption>
-      </figure>
-    </Link>
-  );
-}
-
-function SectionHeading({ title, href, linkLabel }: SectionHeadingProps) {
-  return (
-    <div className="mbe-5 flex items-end justify-between gap-4">
-      <h2 className="font-display text-3xl leading-none font-semibold sm:text-4xl">{title}</h2>
-      {href && linkLabel && (
-        <Link
-          href={href}
-          className="group inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-primary sm:text-base"
-        >
-          {linkLabel}
-          <ArrowRight
-            className="size-4 transition-transform group-hover:translate-x-0.5"
-            aria-hidden="true"
-          />
-        </Link>
-      )}
+    <div>
+      <p className="mbe-4 text-sm text-muted-foreground">
+        {total <= RECIPES_PER_PAGE
+          ? `${total} ${total === 1 ? "recipe" : "recipes"}`
+          : `Showing ${firstShown}–${lastShown} of ${total} recipes`}
+      </p>
+      <RecipeGrid recipes={recipes} />
+      <PaginationControls currentPage={page} totalPages={totalPages} baseUrl={baseUrl} />
     </div>
   );
 }
 
-export default async function HomePage() {
-  const { recent, mostCooked, courses, cooks, recipeCount } = await getHomeData();
-  const [lead, ...rest] = recent;
+export default async function RecipesPage(props: RecipesPageProps) {
+  const searchParams = await props.searchParams;
+  const { q, category, page, sort } = searchParams;
+  const currentPage = Number(page) || 1;
+  const currentSort: SortOption = isSortOption(sort) ? sort : "recent";
+
+  const title = category
+    ? `${category.charAt(0).toUpperCase() + category.slice(1)} Recipes`
+    : q
+      ? `Search: "${q}"`
+      : "All Recipes";
+
+  const description = category
+    ? `Browsing all ${category.toLowerCase()} recipes.`
+    : "Explore the complete collection of tried and true favorites.";
+
+  const sharedParams = new URLSearchParams();
+
+  if (q) {
+    sharedParams.set("q", q);
+  }
+
+  if (category) {
+    sharedParams.set("category", category);
+  }
+
+  const buildSortHref = (sortValue: SortOption) => {
+    const params = new URLSearchParams(sharedParams);
+
+    if (sortValue !== "recent") {
+      params.set("sort", sortValue);
+    }
+
+    return params.toString() ? `/?${params.toString()}` : "/";
+  };
 
   return (
-    <AppLayout customContent>
-      {/* Hero */}
-      <section className="container grid items-center gap-6 pbs-6 pbe-8 sm:pbs-8 lg:grid-cols-12 lg:gap-10 lg:pbs-10 lg:pbe-12">
-        <div className={cn(mostCooked ? "lg:col-span-7" : "lg:col-span-9")}>
-          <h1 className="font-display text-wordmark font-bold text-foreground motion-safe:animate-in motion-safe:duration-700 motion-safe:fade-in motion-safe:slide-in-from-bottom-3">
-            Janella&apos;s
-            <br />
-            Kitchen
-          </h1>
-          <p className="mbs-4 max-w-md text-lg text-muted-foreground sm:mbs-5 sm:text-xl">
-            A cookbook everyone writes. Read and cook from any recipe, then add the ones your own
-            table asks for again.
-          </p>
-
-          <Suspense fallback={<div className="mbs-6 h-12 max-w-xl sm:h-15" />}>
+    <AppLayout
+      contentType="table"
+      title={title}
+      description={description}
+      headerChildren={
+        <div className="mbs-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <Suspense>
             <SearchBar
-              size="large"
-              placeholder="Search by ingredient, craving, or season..."
-              className="mbs-6 max-w-xl"
+              placeholder="Search within collection..."
+              redirectTo="/"
+              className="w-full max-w-xl"
             />
           </Suspense>
+          <nav aria-label="Sort recipes" className="-mx-1 flex items-center gap-1 overflow-x-auto">
+            <span className="shrink-0 px-1 text-sm text-muted-foreground">Sort</span>
+            {SORT_OPTIONS.map((option) => {
+              const isActive = option.value === currentSort;
 
-          <div className="mbs-3 flex flex-wrap items-center gap-1.5 text-sm">
-            <span className="me-1 text-muted-foreground">Try</span>
-            {QUICK_SEARCHES.map((label) => (
-              <Link
-                key={label}
-                href={`/recipes?q=${encodeURIComponent(label)}`}
-                className="rounded-full border border-border bg-background px-3 py-1 font-medium text-foreground transition-colors hover:border-highlight hover:bg-highlight hover:text-highlight-foreground"
-              >
-                {label}
-              </Link>
-            ))}
-          </div>
+              return (
+                <Link
+                  key={option.value}
+                  href={buildSortHref(option.value)}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    "shrink-0 rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
+                    isActive
+                      ? "bg-foreground text-background"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  {option.label}
+                </Link>
+              );
+            })}
+          </nav>
         </div>
-
-        {mostCooked && (
-          <div className="lg:col-span-5">
-            <MostCooked recipe={mostCooked} />
-          </div>
-        )}
-      </section>
-
-      {/* Recent recipes */}
-      <section className="border-bs border-border/70 py-8 sm:py-10">
-        <div className="container">
-          <SectionHeading
-            title="Freshly shared"
-            href="/recipes"
-            linkLabel={recipeCount > recent.length ? `All ${recipeCount} recipes` : "All recipes"}
-          />
-
-          {lead ? (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-x-5 sm:gap-y-7 lg:grid-cols-3 xl:grid-cols-4">
-              <RecipeCard
-                recipe={lead}
-                variant="feature"
-                priority={!mostCooked}
-                className="col-span-2 lg:row-span-2"
-              />
-              {rest.map((recipe) => (
-                <RecipeCard key={recipe.id} recipe={recipe} />
-              ))}
-            </div>
-          ) : (
-            <RecipeGrid recipes={[]} />
-          )}
-        </div>
-      </section>
-
-      <JoinBand />
-
-      {/* Course index */}
-      {courses.length > 0 && (
-        <section className="py-8 sm:py-10">
-          <div className="container">
-            <SectionHeading
-              title="Browse by course"
-              href="/categories"
-              linkLabel="All categories"
-            />
-            <ul className="flex flex-wrap gap-x-6 gap-y-2 sm:gap-x-10">
-              {courses.map(({ course, count }) => (
-                <li key={course}>
-                  <Link
-                    href={`/recipes?category=${course.toLowerCase()}`}
-                    className="group inline-flex items-start gap-1.5"
-                  >
-                    <span className="font-display text-3xl font-semibold transition-colors group-hover:text-primary sm:text-4xl">
-                      {formatCourse(course)}
-                    </span>
-                    <span className="mbs-1 text-sm text-muted-foreground tabular-nums">
-                      {count}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      )}
-
-      {/* Who cooks here */}
-      {cooks.length > 0 && (
-        <section className="border-bs border-border/70 py-8 sm:py-10">
-          <div className="container">
-            <SectionHeading title="Cooks in this kitchen" />
-            <ul className="flex flex-wrap gap-x-6 gap-y-2 sm:gap-x-10">
-              {cooks.map((cook) => (
-                <li key={cook.id}>
-                  <Link
-                    href={`/cooks/${cook.id}`}
-                    className="group inline-flex items-start gap-1.5"
-                  >
-                    <span className="font-display text-3xl font-semibold transition-colors group-hover:text-primary sm:text-4xl">
-                      {cook.name}
-                    </span>
-                    <span className="mbs-1 text-sm text-muted-foreground tabular-nums">
-                      <span className="sr-only">, </span>
-                      {cook.count}
-                      <span className="sr-only"> {cook.count === 1 ? "recipe" : "recipes"}</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      )}
+      }
+    >
+      <Suspense fallback={<RecipeGridSkeleton className="2xl:grid-cols-4" />}>
+        <RecipeList query={q} category={category} page={currentPage} sort={currentSort} />
+      </Suspense>
     </AppLayout>
   );
 }

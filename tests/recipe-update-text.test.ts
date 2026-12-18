@@ -26,7 +26,7 @@ function setupUpdate() {
 
 // The edit form submits "" for an emptied field. Saving it must clear the value
 // like createRecipe does; a stored "" cuisine became a nameless /categories card
-// linking to an unfiltered /recipes?category= page.
+// linking to an unfiltered /?category= page.
 test("an emptied cuisine is stored as null, not an empty category", async () => {
   const update = setupUpdate();
 

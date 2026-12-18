@@ -17,7 +17,7 @@ export default function NotFound() {
         description="The link may be out of date, or the recipe may have been deleted."
         actions={
           <>
-            <ButtonLink href="/recipes" size="lg" className="px-5">
+            <ButtonLink href="/" size="lg" className="px-5">
               Browse recipes
             </ButtonLink>
             <ButtonLink href="/search" variant="outline" size="lg" className="px-5">
