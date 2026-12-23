@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getRecipeBySlug } from "@/lib/recipe-queries";
+import { getRecipe } from "./get-recipe";
 import { RecipeMeta } from "@/components/recipe/recipe-meta";
 import { IngredientList } from "@/components/recipe/ingredient-list";
 import { InstructionSteps } from "@/components/recipe/instruction-steps";
@@ -16,7 +16,6 @@ import { canManageRecipe } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { getViewer } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import type { RecipeWithRelations } from "@/types/recipe";
 import type { Metadata } from "next";
 
 // Recipe edits must be visible immediately after saving.
@@ -26,16 +25,6 @@ export const dynamicParams = true;
 
 interface PageProps {
   readonly params: Promise<{ readonly slug: string }>;
-}
-
-async function getRecipe(slug: string): Promise<RecipeWithRelations | null> {
-  try {
-    return await getRecipeBySlug(slug);
-  } catch (error) {
-    console.error("Error fetching recipe:", error);
-
-    return null;
-  }
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

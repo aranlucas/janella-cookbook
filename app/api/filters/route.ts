@@ -42,22 +42,6 @@ export function GET() {
         })
         .then((results) => results.map((r) => r.cuisine).filter((c): c is string => c !== null)),
 
-      prisma.recipe
-        .findMany({
-          select: { course: true },
-          distinct: ["course"],
-        })
-        .then((results) => results.map((r) => r.course).filter((c): c is Course => c !== null)),
-
-      prisma.recipe
-        .findMany({
-          select: { difficulty: true },
-          distinct: ["difficulty"],
-        })
-        .then((results) =>
-          results.map((r) => r.difficulty).filter((d): d is Difficulty => d !== null),
-        ),
-
       prisma.tag.findMany({
         select: {
           id: true,
@@ -71,10 +55,8 @@ export function GET() {
       prisma.recipe.aggregate({
         _min: { totalTime: true },
         _max: { totalTime: true },
-        where: { totalTime: { not: null } },
+        _count: { id: true },
       }),
-
-      prisma.recipe.count(),
 
       prisma.recipe.count({ where: { favoritedBy: { some: {} } } }),
 
@@ -90,65 +72,57 @@ export function GET() {
     ]),
     (error) => toAppError(thrownValueSchema.parse(error)),
   )
-    .map(
-      ([
+    .map(([cuisines, tags, timeRange, favoriteCount, courseCounts, difficultyCounts]) => {
+      const courses: Course[] = [];
+      const byCourse: Partial<Record<Course, number>> = {};
+
+      for (const item of courseCounts) {
+        if (item.course) {
+          const { _count: count } = item;
+          courses.push(item.course);
+          byCourse[item.course] = count.course;
+        }
+      }
+
+      const difficulties: Difficulty[] = [];
+      const byDifficulty: Partial<Record<Difficulty, number>> = {};
+
+      for (const item of difficultyCounts) {
+        if (item.difficulty) {
+          const { _count: count } = item;
+          difficulties.push(item.difficulty);
+          byDifficulty[item.difficulty] = count.difficulty;
+        }
+      }
+
+      const { _min: minimum, _max: maximum, _count: countAll } = timeRange;
+
+      return {
         cuisines,
         courses,
         difficulties,
-        tags,
-        timeRange,
-        totalCount,
-        favoriteCount,
-        courseCounts,
-        difficultyCounts,
-      ]) => {
-        const byCourse: Partial<Record<Course, number>> = {};
+        tags: tags.map((tag) => {
+          const { _count: count } = tag;
 
-        for (const item of courseCounts) {
-          if (item.course) {
-            const { _count: count } = item;
-            byCourse[item.course] = count.course;
-          }
-        }
-
-        const byDifficulty: Partial<Record<Difficulty, number>> = {};
-
-        for (const item of difficultyCounts) {
-          if (item.difficulty) {
-            const { _count: count } = item;
-            byDifficulty[item.difficulty] = count.difficulty;
-          }
-        }
-
-        const { _min: minimum, _max: maximum } = timeRange;
-
-        return {
-          cuisines,
-          courses,
-          difficulties,
-          tags: tags.map((tag) => {
-            const { _count: count } = tag;
-
-            return {
-              id: tag.id,
-              name: tag.name,
-              slug: tag.slug,
-              recipeCount: count.recipes,
-            };
-          }),
-          timeRange: {
-            min: minimum.totalTime ?? 0,
-            max: maximum.totalTime ?? 0,
-          },
-          counts: {
-            total: totalCount,
-            favorites: favoriteCount,
-            byCourse,
-            byDifficulty,
-          },
-        };
-      },
-    )
+          return {
+            id: tag.id,
+            name: tag.name,
+            slug: tag.slug,
+            recipeCount: count.recipes,
+          };
+        }),
+        timeRange: {
+          min: minimum.totalTime ?? 0,
+          max: maximum.totalTime ?? 0,
+        },
+        counts: {
+          total: countAll.id,
+          favorites: favoriteCount,
+          byCourse,
+          byDifficulty,
+        },
+      };
+    })
     .match(
       (data) => apiSuccess(data),
       (error) => apiError(thrownValueSchema.parse(error)),
