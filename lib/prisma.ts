@@ -3,7 +3,7 @@ import { attachDatabasePool } from "@vercel/functions";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { databaseConnection } from "./database-connection";
-import { isTransientDatabaseError, thrownValueSchema } from "./errors";
+import { isTransientDatabaseError, type ThrownValue, thrownValueSchema } from "./errors";
 import { env } from "./env";
 
 type PrismaGlobal = typeof globalThis & {
@@ -13,6 +13,7 @@ type PrismaGlobal = typeof globalThis & {
 };
 
 interface RetryOptions {
+  readonly retryIf?: (error: ThrownValue) => boolean;
   readonly retries?: number;
   readonly baseDelayMs?: number;
 }
@@ -92,7 +93,7 @@ export function withDatabaseRetry<T>(fn: () => Promise<T>, opts: RetryOptions = 
       const isTransient = isTransientDatabaseError(thrownValue);
       const isLastAttempt = attemptNumber === retries;
 
-      if (!isTransient || isLastAttempt) {
+      if (!isTransient || isLastAttempt || opts.retryIf?.(thrownValue) === false) {
         throw error;
       }
 
