@@ -4,7 +4,10 @@ test.describe("Navigation", () => {
   test("header logo navigates to home", async ({ page }) => {
     await page.goto("/about");
 
-    const logoLink = page.locator('header a[href="/"]');
+    const logoLink = page
+      .getByRole("banner")
+      .getByRole("link", { name: "Janella's Kitchen home", exact: true });
+
     await logoLink.click();
     await expect(page).toHaveURL(/\/$/);
   });
