@@ -9,7 +9,7 @@ import { PaginationControls } from "@/components/recipe/pagination-controls";
 import { RecipeGrid } from "@/components/recipe/recipe-grid";
 import { createPageMetadata } from "@/lib/metadata";
 import { prisma } from "@/lib/prisma";
-import { loadRecipeList, RECIPES_PER_PAGE } from "@/lib/recipe-browse";
+import { loadRecipeList, recipePageSchema, RECIPES_PER_PAGE } from "@/lib/recipe-browse";
 import { listRecipes } from "@/lib/recipe-queries";
 import { getViewer } from "@/lib/session";
 
@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 interface PageProps {
   readonly params: Promise<{ readonly id: string }>;
-  readonly searchParams: Promise<{ readonly page?: string }>;
+  readonly searchParams: Promise<{ readonly page?: string | string[] }>;
 }
 
 const joined = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -62,13 +62,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function CookPage({ params, searchParams }: PageProps) {
   const [{ id }, { page }] = await Promise.all([params, searchParams]);
+  const currentPage = recipePageSchema.parse(page);
   const cook = await getCook(id);
 
   if (!cook) {
     notFound();
   }
-
-  const currentPage = Math.max(1, Math.floor(Number(page)) || 1);
 
   const [viewer, result] = await Promise.all([
     getViewer(),

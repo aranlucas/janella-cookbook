@@ -6,6 +6,7 @@ import {
   browseRecipes,
   loadRecipeList,
   isSortOption,
+  recipePageSchema,
   RECIPES_PER_PAGE,
   SORT_OPTIONS,
   type SortOption,
@@ -26,7 +27,7 @@ interface RecipesPageProps {
   readonly searchParams: Promise<{
     readonly q?: string;
     readonly category?: string;
-    readonly page?: string;
+    readonly page?: string | string[];
     readonly sort?: string;
   }>;
 }
@@ -142,7 +143,7 @@ async function RecipeList({ query, category, page, sort }: RecipeListProps) {
 export default async function RecipesPage(props: RecipesPageProps) {
   const searchParams = await props.searchParams;
   const { q, category, page, sort } = searchParams;
-  const currentPage = Number(page) || 1;
+  const currentPage = recipePageSchema.parse(page);
   const currentSort: SortOption = isSortOption(sort) ? sort : "recent";
 
   const title = category

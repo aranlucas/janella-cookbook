@@ -1,11 +1,24 @@
 import { DatabaseError, DatabaseUnavailableError } from "@/lib/errors";
+import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { listRecipes, type RecipeCardData } from "@/lib/recipe-queries";
 import { hybridSearch } from "@/lib/search";
-import { recipeCategorySchema, type RecipeCategoryFilter } from "@/lib/validations";
+import {
+  recipeCategorySchema,
+  recipeListSchema,
+  type RecipeCategoryFilter,
+} from "@/lib/validations";
 import type { RecipeWithRelations } from "@/types/recipe";
 
 export const RECIPES_PER_PAGE = 20;
+
+// Accept a single decimal page only when it produces a valid recipe-list offset.
+export const recipePageSchema = z
+  .string()
+  .regex(/^[0-9]+$/)
+  .transform(Number)
+  .refine((page) => recipeListSchema.shape.offset.safeParse((page - 1) * RECIPES_PER_PAGE).success)
+  .catch(1);
 
 export const SORT_OPTIONS = [
   { value: "recent", label: "Recently Updated" },
