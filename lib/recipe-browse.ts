@@ -1,3 +1,4 @@
+import { DatabaseError, DatabaseUnavailableError } from "@/lib/errors";
 import type { Prisma } from "@prisma/client";
 import { listRecipes, type RecipeCardData } from "@/lib/recipe-queries";
 import { hybridSearch } from "@/lib/search";
@@ -102,49 +103,56 @@ export async function browseRecipes({
 }: Readonly<RecipeBrowseRequest>): Promise<RecipeBrowseResult> {
   const offset = (page - 1) * RECIPES_PER_PAGE;
 
+  if (query) {
+    const searchResult = await hybridSearch(query, {}, RECIPES_PER_PAGE, offset);
+
+    if (searchResult.isErr()) {
+      throw searchResult.error;
+    }
+
+    return {
+      recipes: sortRecipesInMemory(
+        searchResult.value.results.map((r) => r.recipe),
+        sort,
+      ).map(searchCard),
+      total: searchResult.value.total,
+    };
+  }
+
+  let categoryFilter: RecipeCategoryFilter | undefined;
+
+  if (category) {
+    const parsed = recipeCategorySchema.safeParse(category);
+
+    if (!parsed.success) {
+      return { recipes: [], total: 0 };
+    }
+
+    categoryFilter = parsed.data;
+  }
+
+  return listRecipes(
+    {
+      ...categoryFilter,
+      orderBy: orderBySort[sort],
+      limit: RECIPES_PER_PAGE,
+      offset,
+    },
+    "card",
+  );
+}
+
+// Keep navigation usable on a failed list read. Other failures still reach the route boundary.
+export async function loadRecipeList<T>(request: Promise<T>): Promise<T | null> {
   try {
-    if (query) {
-      const searchResult = await hybridSearch(query, {}, RECIPES_PER_PAGE, offset);
-
-      if (searchResult.isErr()) {
-        console.error("Search error:", searchResult.error);
-
-        return { recipes: [], total: 0 };
-      }
-
-      return {
-        recipes: sortRecipesInMemory(
-          searchResult.value.results.map((r) => r.recipe),
-          sort,
-        ).map(searchCard),
-        total: searchResult.value.total,
-      };
-    }
-
-    let categoryFilter: RecipeCategoryFilter | undefined;
-
-    if (category) {
-      const parsed = recipeCategorySchema.safeParse(category);
-
-      if (!parsed.success) {
-        return { recipes: [], total: 0 };
-      }
-
-      categoryFilter = parsed.data;
-    }
-
-    return await listRecipes(
-      {
-        ...categoryFilter,
-        orderBy: orderBySort[sort],
-        limit: RECIPES_PER_PAGE,
-        offset,
-      },
-      "card",
-    );
+    return await request;
   } catch (error) {
-    console.error("Error fetching recipes:", error);
+    if (error instanceof DatabaseError || error instanceof DatabaseUnavailableError) {
+      console.error("Recipe list unavailable", error.code);
 
-    return { recipes: [], total: 0 };
+      return null;
+    }
+
+    throw error;
   }
 }

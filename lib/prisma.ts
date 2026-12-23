@@ -40,18 +40,28 @@ function createPrismaClient() {
     attachDatabasePool(pool);
   }
 
-  pool.on("error", (err) => {
-    console.error("Unexpected pg pool error:", err);
+  pool.on("error", () => {
+    console.error("Unexpected pg pool error");
   });
 
   globalForPrisma.pool = pool;
 
   const adapter = new PrismaPg(pool);
 
-  return new PrismaClient({
+  // Prisma's default error output can include query arguments. Keep the signal without the payload.
+  const client = new PrismaClient({
     adapter,
-    log: env.NODE_ENV === "development" ? ["query", "error", "warn"] : ["error"],
+    log:
+      env.NODE_ENV === "development"
+        ? ["query", "error", "warn"]
+        : [{ emit: "event", level: "error" }],
   });
+
+  client.$on("error", () => {
+    console.error("Prisma operation failed");
+  });
+
+  return client;
 }
 
 // Separate production route bundles can load this module in the same process.
@@ -69,22 +79,7 @@ if (!globalForPrisma.prismaBeforeExitHookRegistered) {
   globalForPrisma.prismaBeforeExitHookRegistered = true;
 }
 
-/**
- * Easiest Prisma retry: small helper that retries a query when the DB is
- * temporarily unavailable (Railway cold start → 57P03 / P1001 / P2039).
- *
- * This is intentionally tiny — no extra deps, no Proxy/$extends magic.
- * Use it only on the queries that can hit a cold DB (server components /
- * API routes). It retries with exponential backoff and then re-throws a
- * normalized DatabaseUnavailableError (503) via toAppError() upstream.
- *
- *   import { prisma, withDatabaseRetry } from "@/lib/prisma";
- *   const data = await withDatabaseRetry(() => prisma.recipe.groupBy({ ... }));
- *
- * If you want *all* queries to auto-retry, just wrap the client once:
- *   export const prisma = createPrismaClient().$extends({ query: { $allModels: { $allOperations({ args, query }) { return withDatabaseRetry(() => query(args)); } } } });
- * but per-query is clearer and avoids hiding slow cold starts.
- */
+/** Retry only idempotent reads. The caller handles the final error. */
 export function withDatabaseRetry<T>(fn: () => Promise<T>, opts: RetryOptions = {}): Promise<T> {
   const retries = opts.retries ?? 4; // ~0.4s, 0.8s, 1.6s, 3.2s = ~6s total, covers Railway wake-up
   const baseDelayMs = opts.baseDelayMs ?? 400;
@@ -103,8 +98,7 @@ export function withDatabaseRetry<T>(fn: () => Promise<T>, opts: RetryOptions = 
 
       const delay = baseDelayMs * 2 ** attemptNumber + Math.random() * 150;
       console.warn(
-        `Transient DB error (attempt ${attemptNumber + 1}/${retries + 1}), retrying in ${Math.round(delay)}ms:`,
-        error instanceof Error ? error.message : String(error),
+        `Transient DB error (attempt ${attemptNumber + 1}/${retries + 1}), retrying in ${Math.round(delay)}ms.`,
       );
       await sleep(delay);
 

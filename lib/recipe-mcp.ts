@@ -84,7 +84,7 @@ async function recipeTool(run: () => Promise<CallToolResult>): Promise<CallToolR
     const appError = toAppError(thrownValueSchema.parse(error));
 
     if (appError.statusCode >= 500) {
-      console.error("Recipe MCP tool failed:", error);
+      console.error("Recipe MCP tool failed:", appError.code);
     }
 
     return toolResult(

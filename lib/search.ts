@@ -1,6 +1,6 @@
 import { ResultAsync } from "neverthrow";
 import { prisma } from "./prisma";
-import { recipeRelations } from "./recipe-queries";
+import { readRecipePage, recipeRelations } from "./recipe-queries";
 import { enhanceSearchQuery, embeddingSpace, embeddingDimensions } from "./embeddings";
 import { embedSearchQuery } from "./query-embedding";
 import {
@@ -233,31 +233,26 @@ async function keywordSearchImpl(
           ],
         };
 
-  try {
-    const [recipes, total] = await Promise.all([
-      prisma.recipe.findMany({
-        where,
-        include: recipeRelations,
-        omit: { saveKey: true },
-        take: limit,
-        skip: offset,
-        orderBy: { updatedAt: "desc" },
-      }),
-      prisma.recipe.count({ where }),
-    ]);
+  const [recipes, total] = await readRecipePage(where, () =>
+    prisma.recipe.findMany({
+      where,
+      include: recipeRelations,
+      omit: { saveKey: true },
+      take: limit,
+      skip: offset,
+      orderBy: { updatedAt: "desc" },
+    }),
+  );
 
-    const results: SearchResult[] = recipes.map((recipe) => {
-      return {
-        recipe,
-        score: 0.5, // Default score for keyword matches
-        highlights: generateHighlights(recipe, query),
-      };
-    });
+  const results: SearchResult[] = recipes.map((recipe) => {
+    return {
+      recipe,
+      score: 0.5, // Default score for keyword matches
+      highlights: generateHighlights(recipe, query),
+    };
+  });
 
-    return { results, total };
-  } catch (error) {
-    throw new DatabaseError("keyword search", String(error));
-  }
+  return { results, total };
 }
 
 export function hybridSearch(
@@ -272,9 +267,7 @@ export function hybridSearch(
 
   return ResultAsync.fromPromise(hybridSearchImpl(query, filters, limit, offset), (error) =>
     toAppError(thrownValueSchema.parse(error)),
-  ).orElse(() => {
-    return keywordSearch(query, filters, limit, offset);
-  });
+  );
 }
 
 async function hybridSearchImpl(
@@ -291,7 +284,7 @@ async function hybridSearchImpl(
       WHERE ${Prisma.join(buildFilterConditions(filters), " AND ")}
         AND vector_dims(e.embedding) = ${embeddingDimensions}
     ) AS available
-  `;
+  `.catch(() => [{ available: false }]);
 
   if (!candidates.available) {
     return keywordSearchImpl(query, filters, limit, offset);
@@ -307,7 +300,7 @@ async function hybridSearchImpl(
   }
 
   if (semanticResult.isErr()) {
-    console.error("Semantic search failed, using keyword only:", semanticResult.error);
+    console.warn("Semantic search failed, using keyword only");
 
     // Reuse the ranked candidates only if they cover the requested keyword page.
     const { results, total } = keywordResult.value;
@@ -317,7 +310,7 @@ async function hybridSearchImpl(
     }
 
     // Deeper pages still need a query with the caller's original offset.
-    throw semanticResult.error;
+    return keywordSearchImpl(query, filters, limit, offset);
   }
 
   const semanticResults = semanticResult.value;

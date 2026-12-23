@@ -1,8 +1,10 @@
+import { RecipeListError } from "@/components/recipe/recipe-list-error";
 import { Suspense } from "react";
 import { Search } from "lucide-react";
 import Link from "next/link";
 import {
   browseRecipes,
+  loadRecipeList,
   isSortOption,
   RECIPES_PER_PAGE,
   SORT_OPTIONS,
@@ -76,7 +78,13 @@ export async function generateMetadata({ searchParams }: RecipesPageProps): Prom
 }
 
 async function RecipeList({ query, category, page, sort }: RecipeListProps) {
-  const { recipes, total } = await browseRecipes({ query, category, page, sort });
+  const result = await loadRecipeList(browseRecipes({ query, category, page, sort }));
+
+  if (!result) {
+    return <RecipeListError />;
+  }
+
+  const { recipes, total } = result;
 
   if (recipes.length === 0) {
     return (

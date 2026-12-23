@@ -1,4 +1,21 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+
+async function openRecipeGrid(page: Page) {
+  const response = await page.goto("/");
+  expect(response?.status(), "The recipe page should load successfully").toBe(200);
+
+  const firstRecipe = page.locator('a[href^="/recipe/"]').first();
+  const empty = page.getByRole("heading", { name: "No recipes found" });
+  const unavailable = page.getByRole("alert").filter({ hasText: "Recipes couldn’t load" });
+  const loaded = firstRecipe.or(empty);
+
+  // Database wake-up can take 5–10 seconds. Fail on a terminal error as soon as it appears.
+  await expect(loaded.or(unavailable)).toBeVisible({ timeout: 15_000 });
+  expect(await unavailable.count(), "The recipe list returned a read error").toBe(0);
+  await expect(loaded).toBeVisible();
+
+  return firstRecipe;
+}
 
 test.describe("Recipes page", () => {
   test("renders the all recipes page with title and search", async ({ page }) => {
@@ -11,13 +28,7 @@ test.describe("Recipes page", () => {
   });
 
   test("displays recipe cards or empty state", async ({ page }) => {
-    await page.goto("/");
-
-    // Either recipe cards exist or a "No recipes found" / "View All Recipes" message
-    const recipeLinks = page.locator('a[href^="/recipe/"]');
-    const emptyState = page.getByText("No recipes found");
-
-    await expect(recipeLinks.first().or(emptyState)).toBeVisible();
+    await openRecipeGrid(page);
   });
 
   test("search within recipes redirects with query param", async ({ page }) => {
@@ -34,10 +45,7 @@ test.describe("Recipes page", () => {
 
 test.describe("Recipe detail page", () => {
   test("navigating to a recipe from the grid shows detail", async ({ page }) => {
-    await page.goto("/");
-
-    const firstRecipeLink = page.locator('a[href^="/recipe/"]').first();
-    await expect(firstRecipeLink.or(page.getByText("No recipes found"))).toBeVisible();
+    const firstRecipeLink = await openRecipeGrid(page);
     const hasRecipes = (await firstRecipeLink.count()) > 0;
 
     if (!hasRecipes) {
