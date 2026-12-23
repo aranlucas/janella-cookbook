@@ -26,7 +26,7 @@ export { DatabaseUnavailableError };
  *
  * - 57P03: cannot_connect_now / the database system is starting up (Railway)
  * - 57P01: admin_shutdown
- * - 53300: too_many_connections
+ * - 53300 / Prisma P2037: too_many_connections
  * - 08001 / 08006 / 08000: connection_exception
  * - Prisma P1001 / P1002 / P1008 / P1017: can't reach / timeout / connection closed
  * - Prisma P2039 / driver-specific cold-start wrapper
@@ -35,6 +35,7 @@ const TRANSIENT_PG_CODES = new Set([
   "57P03",
   "57P01",
   "53300",
+  "P2037",
   "53400",
   "08001",
   "08006",
@@ -151,20 +152,13 @@ export function toAppError(thrownValue: ThrownValue): AppError {
       ? errorMetadataSchema.safeParse(candidate.data.cause)
       : undefined;
 
-    const message =
-      thrownValue instanceof Error && thrownValue.message
-        ? thrownValue.message
-        : "Database is starting up — please retry in a few seconds";
-
-    // Preserve original code in details for debugging but surface as 503
-    const transient = new DatabaseUnavailableError(message);
-    // attach original code/message for logs without leaking internals to client
+    // API responses serialize both message and details. Never copy driver text into either.
+    const code = candidate?.success ? candidate.data.code : undefined;
+    const originalCode = code ?? (cause?.success ? cause.data.code : undefined);
+    const transient = new DatabaseUnavailableError();
     transient.details = {
       ...transient.details,
-      originalCode:
-        (candidate?.success ? candidate.data.code : undefined) ??
-        (cause?.success ? cause.data.code : undefined) ??
-        null,
+      originalCode: originalCode && TRANSIENT_PG_CODES.has(originalCode) ? originalCode : null,
     };
 
     return transient;

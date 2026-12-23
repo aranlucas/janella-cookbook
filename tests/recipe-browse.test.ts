@@ -1,7 +1,9 @@
 // @vitest-environment node
+import { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { errAsync } from "neverthrow";
+import { apiError } from "@/lib/api-response";
 import { DatabaseUnavailableError, ExternalApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import * as embeddings from "@/lib/embeddings";
@@ -187,6 +189,35 @@ describe("recipe read failures", () => {
     expect(findMany).toHaveBeenCalledTimes(2);
     expect(count).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(warn.mock.calls)).not.toContain(closed.message);
+  });
+
+  test("Prisma connection pressure retries the count without repeating a successful page", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { findMany, count } = spyOnRecipeQueries(1);
+
+    const busy = new Prisma.PrismaClientKnownRequestError("private query text", {
+      code: "P2037",
+      clientVersion: Prisma.prismaVersion.client,
+    });
+
+    count.mockRejectedValueOnce(busy);
+
+    const [page] = await Promise.all([browseRecipes(request), vi.runAllTimersAsync()]);
+    expect(page.total).toBe(1);
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(count).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(busy.message);
+  });
+
+  test("connection-limit responses signal a retry without returning driver text", async () => {
+    const busy = Object.assign(new Error("private query text"), { code: "P2037" });
+    const response = apiError(busy);
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Retry-After")).toBe("3");
+    const body = await response.text();
+    expect(body).toContain("DATABASE_UNAVAILABLE");
+    expect(body).not.toContain(busy.message);
   });
 
   test("retrying a keyword count keeps the original model call and keyword rows", async () => {
