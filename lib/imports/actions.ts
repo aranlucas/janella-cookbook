@@ -113,15 +113,12 @@ export async function previewRecipe(form: FormData): Promise<ActionResult<Import
     }
 
     if (parsed.isErr()) {
-      const message = parsed.error.message;
-
-      console.error(`Recipe import from ${source} failed:`, parsed.error);
-
       return {
         success: false,
-        error: /timeout|aborted|No object|429|rate.limit/i.test(message)
-          ? "The free model could not finish reading this recipe. Your input is still here. Try again, or paste the text and edit it manually."
-          : message,
+        error:
+          parsed.error.details?.service === "FreeLLMAPI"
+            ? "The free model could not finish reading this recipe. Your input is still here. Try again, or paste the text and edit it manually."
+            : parsed.error.message,
       };
     }
 
@@ -158,8 +155,8 @@ export async function previewRecipe(form: FormData): Promise<ActionResult<Import
           : null,
       },
     };
-  } catch (error) {
-    console.error("Recipe preview failed:", error);
+  } catch {
+    console.error("Recipe preview failed");
 
     return {
       success: false,

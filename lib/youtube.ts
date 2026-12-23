@@ -2,7 +2,7 @@ import { YoutubeTranscript } from "youtube-transcript";
 import { Innertube } from "youtubei.js/web";
 import { ok, err, ResultAsync, type Result } from "neverthrow";
 import { z } from "zod";
-import { RecipeParseError, ExternalApiError, thrownValueSchema, type AppError } from "./errors";
+import { RecipeParseError, ExternalApiError, type AppError } from "./errors";
 import { cleanText } from "./imports/text";
 
 export type TranscriptResult = {
@@ -65,9 +65,9 @@ export function extractYouTubeVideoId(url: string): Result<string, RecipeParseEr
       return ok(videoId);
     }
 
-    return err(new RecipeParseError("Could not extract video ID from YouTube URL", url));
+    return err(new RecipeParseError("Could not extract video ID from YouTube URL"));
   } catch {
-    return err(new RecipeParseError("Invalid YouTube URL format", url));
+    return err(new RecipeParseError("Invalid YouTube URL format"));
   }
 }
 
@@ -80,15 +80,10 @@ export function getYouTubeTranscript(videoId: string): ResultAsync<TranscriptRes
   return ResultAsync.fromPromise(getYouTubeTranscriptImpl(videoId), (error) =>
     error instanceof ExternalApiError || error instanceof RecipeParseError
       ? error
-      : (() => {
-          const thrownValue = thrownValueSchema.parse(error);
-
-          return new ExternalApiError(
-            "YouTube",
-            thrownValue instanceof Error ? thrownValue.message : "Unknown transcript error",
-            thrownValue,
-          );
-        })(),
+      : new ExternalApiError(
+          "YouTube",
+          "Could not read the transcript. Paste the recipe text instead.",
+        ),
   );
 }
 
@@ -146,11 +141,7 @@ async function getYouTubeTranscriptImpl(videoId: string): Promise<TranscriptResu
       description: videoDescription,
     };
   } catch (primaryError) {
-    // Log the primary error for debugging
-    console.warn(
-      "youtubei.js transcript fetch failed, trying fallback:",
-      primaryError instanceof Error ? primaryError.message : String(primaryError),
-    );
+    console.warn("YouTube transcript unavailable, trying fallback");
 
     // Fallback to youtube-transcript library
     try {
@@ -176,7 +167,7 @@ async function getYouTubeTranscriptImpl(videoId: string): Promise<TranscriptResu
         };
       }
 
-      // Both methods failed and no usable description, throw a detailed error
+      // Both methods failed and no usable description, select a safe message
       const primaryMsg =
         primaryError instanceof Error ? primaryError.message : String(primaryError);
 
@@ -209,8 +200,7 @@ async function getYouTubeTranscriptImpl(videoId: string): Promise<TranscriptResu
       // Generic error
       throw new ExternalApiError(
         "YouTube",
-        `Failed to fetch transcript and video description is too short. The video may not have captions enabled, or YouTube may be blocking the request. Primary error: ${primaryMsg}`,
-        thrownValueSchema.parse(fallbackError),
+        "Could not read the transcript or find a usable video description. Try another video or paste the recipe text.",
       );
     }
   }
