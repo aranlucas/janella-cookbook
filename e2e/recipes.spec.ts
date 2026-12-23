@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { DEPLOYED } from "./support/member";
 
 async function openRecipeGrid(page: Page) {
   const response = await page.goto("/");
@@ -48,11 +49,8 @@ test.describe("Recipe detail page", () => {
     const firstRecipeLink = await openRecipeGrid(page);
     const hasRecipes = (await firstRecipeLink.count()) > 0;
 
-    if (!hasRecipes) {
-      test.skip();
-
-      return;
-    }
+    // The isolated suite always has a recipe, so only a deployment may skip.
+    test.skip(DEPLOYED && !hasRecipes, "The deployed database has no recipes.");
 
     const href = await firstRecipeLink.getAttribute("href");
 

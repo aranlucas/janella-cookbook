@@ -53,30 +53,16 @@ Times are in minutes and array order sets ingredient and step order. Send a new 
 
 ## Checks
 
-```sh
-pnpm lint
-pnpm format:check
-pnpm typecheck
-pnpm test
-```
-
-To run the database and concurrency tests that CI enables, set `DATABASE_URL` to a throwaway pgvector database, then run:
+`pnpm check` runs what CI runs: lint, formatting, types, Vitest, then a production build tested in Playwright. It takes about a minute and needs no `.env` file or secrets.
 
 ```sh
-pnpm db:push
-RUN_EMBEDDING_DB_TESTS=1 RUN_EMBEDDING_CONCURRENCY_TESTS=1 pnpm test
+pnpm exec playwright install --only-shell chromium    # once; add --with-deps on Linux
+pnpm check
 ```
 
-Browser tests create accounts and write recipes, so use an **isolated development database**. The production build needs a session secret; any 32 characters will do for a local run:
+Docker must be running. Vitest and Playwright each start their own pgvector database on a free port, apply the schema and remove it afterwards; they never use your `DATABASE_URL`. Without Docker, `pnpm test --project unit` runs everything except the database suites. Playwright serves the app on port 3000; set `PORT` if that is taken.
 
-```sh
-pnpm exec playwright install --with-deps --only-shell chromium
-export BETTER_AUTH_SECRET="$(openssl rand -base64 32)"
-pnpm build
-pnpm test:e2e    # Playwright, starts the built app
-```
-
-Live import tests need `LIVE_IMPORT_TESTS=1` and a FreeLLMAPI key. For deployed previews see [deployment E2E checks](docs/deployment-e2e.md).
+`pnpm check` does not cover live imports or deployed previews. Live import tests need `LIVE_IMPORT_TESTS=1` and a FreeLLMAPI key. For deployed previews see [deployment E2E checks](docs/deployment-e2e.md).
 
 ## Access boundary
 

@@ -4,28 +4,47 @@ import { testUtils } from "better-auth/plugins";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { MEMBER, OTHER_MEMBER } from "./member";
+import { startPostgres } from "../../tests/support/postgres";
+import { AUTH_SECRET, MEMBER, OTHER_MEMBER } from "./member";
 
-// Only the isolated suite has direct access to its local fixture database.
+// Starts the isolated suite's database and fills it with the test members and one recipe.
 export default async function setup(config: FullConfig) {
   const { baseURL } = config.projects[0].use;
-  const connectionString = process.env.DATABASE_URL;
-  const local = new Set(["localhost", "127.0.0.1"]);
+  const database = await startPostgres();
 
-  if (
-    !baseURL ||
-    !connectionString ||
-    !local.has(new URL(baseURL).hostname) ||
-    !local.has(new URL(connectionString).hostname)
-  ) {
-    throw new Error("Use a local app and database for isolated tests.");
+  // Playwright passes this environment to the app it builds and starts next.
+  process.env.DATABASE_URL = database.url;
+
+  try {
+    await createFixtures(database.url, baseURL);
+  } catch (error) {
+    await database.stop();
+    throw error;
   }
 
+  return database.stop;
+}
+
+async function createFixtures(connectionString: string, baseURL: string | undefined) {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 
   try {
+    // Browsing tests need a recipe to open and a category to count.
+    await db.recipe.create({
+      data: {
+        title: "Pantry tomato sauce",
+        slug: "pantry-tomato-sauce",
+        sourceType: "MANUAL",
+        course: "SAUCE",
+        searchText: "pantry tomato sauce",
+        ingredients: { create: { quantity: "2", unit: "cups", name: "tomatoes" } },
+        instructions: { create: { text: "Simmer until thick." } },
+      },
+    });
+
     const auth = betterAuth({
       baseURL,
+      secret: AUTH_SECRET,
       advanced: { cookiePrefix: "janella-shared" },
       database: prismaAdapter(db, { provider: "postgresql" }),
       plugins: [testUtils()],

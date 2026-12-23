@@ -30,8 +30,8 @@ test("separately loaded production routes reuse one Prisma client", async () => 
   expect(second.prisma === first.prisma, "reuse the same Prisma client across routes").toBe(true);
 });
 
-// Use the isolated CI database. Only the Vercel request context is supplied by the test.
-test.skipIf(process.env.RUN_EMBEDDING_DB_TESTS !== "1")(
+// Uses the throwaway database. Only the Vercel request context is supplied by the test.
+test(
   "Vercel releases idle sessions and a warm function can still search unindexed recipes",
   { timeout: 15_000 },
   async () => {

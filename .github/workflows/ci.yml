@@ -19,27 +19,13 @@ jobs:
     if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    services:
-      postgres:
-        image: pgvector/pgvector:0.8.7-pg18
-        env:
-          POSTGRES_DB: janella
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d janella"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/janella?schema=public
+      # The build validates this setting. Nothing listens here: Vitest starts its own database,
+      # and the E2E workflow builds against a real one.
+      DATABASE_URL: postgresql://build:build@127.0.0.1:1/build
       # A throwaway signing secret; the production build refuses to run without one.
       BETTER_AUTH_SECRET: ci-build-signing-secret-not-used-anywhere-else
       NODE_ENV: test
-      RUN_EMBEDDING_DB_TESTS: "1"
-      RUN_EMBEDDING_CONCURRENCY_TESTS: "1"
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,12 +38,12 @@ jobs:
           cache: true
           require-lockfile: true
 
-      - name: Sync database schema
-        run: pnpm run db:push
-
       - parallel:
           - name: Lint
             run: pnpm lint
+
+          - name: Check formatting
+            run: pnpm run format:check
 
           - name: Typecheck
             run: pnpm run typecheck

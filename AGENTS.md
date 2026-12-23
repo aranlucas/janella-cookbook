@@ -26,6 +26,7 @@ For general-purpose code, prefer a maintained, typed library already in dependen
 
 ## Tests
 
+- Before handing off work, run `pnpm check` (about a minute; needs Docker and Playwright's Chromium). It covers what CI covers: lint, formatting, types, Vitest with the database suites, a production build and Playwright. The test runners start their own databases and ignore `DATABASE_URL`. It does not cover live provider imports or the deployed-preview checks. See [checks](README.md#checks).
 - Before adding a test, name the specific behavior, a credible mistake the test catches, and an independently justified expected result.
 - Prefer small, fast, reliable tests with failures that identify the broken behavior. Use integration or E2E tests for interactions isolated tests cannot establish.
 - Assert observable contracts. Avoid coupling checks to incidental structure or reproducing implementation logic in assertions or mocks.
