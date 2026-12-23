@@ -3,7 +3,7 @@ import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { env } from "@/lib/env";
-import { prisma } from "@/lib/prisma";
+import { prisma, withDatabaseRetry } from "@/lib/prisma";
 
 // Local browsing and tests run without a session secret. lib/env.ts requires a real secret in production.
 const DEVELOPMENT_SECRET = "janella-cookbook-development-secret-not-for-production";
@@ -35,11 +35,25 @@ const upstream =
     ? sharedAuthOptions(env.BETTER_AUTH_CLIENT_ID, env.BETTER_AUTH_CLIENT_SECRET)
     : undefined;
 
+// Retry only the limiter's read. Replaying a counter write could count a request twice.
+const authPrisma = prisma.$extends({
+  query: {
+    rateLimit: {
+      findMany({ args, query }) {
+        return withDatabaseRetry(() => query(args), {
+          // Limit this to closed connections. P2039 can also wrap permission errors.
+          retryIf: (error) => error instanceof Error && "code" in error && error.code === "P1017",
+        });
+      },
+    },
+  },
+});
+
 export const auth = betterAuth({
   appName: "Janella's Kitchen",
   secret: env.BETTER_AUTH_SECRET ?? DEVELOPMENT_SECRET,
   baseURL: resolveBaseUrl(),
-  database: prismaAdapter(prisma, { provider: "postgresql" }),
+  database: prismaAdapter(authPrisma, { provider: "postgresql" }),
   ...upstream,
   disabledPaths: [
     "/sign-up/email",
