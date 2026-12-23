@@ -33,7 +33,9 @@ Open <https://janella-cookbook.localhost> ([Portless](https://github.com/vercel-
 
 Reading works without an OAuth client. Public sign-up is closed. For sign-in, register a shared Auth web client and set `BETTER_AUTH_URL`, `BETTER_AUTH_CLIENT_ID`, `BETTER_AUTH_CLIENT_SECRET` and `BETTER_AUTH_SECRET`. For invitations and migration, see [accounts and access](docs/accounts.md).
 
-AI features need `FREELLM_API_KEY` in `.env.local` (FreeLLMAPI → Keys → Unified API key). Without it, manual entry, structured website imports and keyword search still work. [.env.example](.env.example) lists every setting; [lib/env.ts](lib/env.ts) validates them.
+AI features need `FREELLM_API_KEY` in `.env.local` (FreeLLMAPI → Keys → Unified API key). Without it, manual entry, structured website imports and keyword search still work.
+
+The pool size, router URL and models default to the values in [lib/env.ts](lib/env.ts). To override one, uncomment its line in your local copy of [.env.example](.env.example) and set the new value.
 
 Embeddings default to `bge-m3`. To switch an existing database from `embeddinggemma-300m` and backfill vectors with `pnpm embeddings:reindex`, follow the [embedding migration runbook](docs/embedding-migration.md).
 
