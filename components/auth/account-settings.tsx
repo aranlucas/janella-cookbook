@@ -75,7 +75,13 @@ function ProfileForm({ name, email }: AccountSettingsProps) {
     <Form {...form}>
       <form
         method="post"
-        onSubmit={(event) => void form.handleSubmit(onSubmit)(event)}
+        onSubmit={(event) => {
+          form
+            .handleSubmit(onSubmit)(event)
+            .catch(() => {
+              setFailure("Could not save your name. Try again.");
+            });
+        }}
         noValidate
         className="flex flex-col gap-5"
       >

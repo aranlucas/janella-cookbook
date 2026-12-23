@@ -39,34 +39,35 @@ export function MessageContextMenu({
   const longPressTimer = useRef<NodeJS.Timeout | null>(null);
   const touchStartPos = useRef<TouchPoint | null>(null);
 
-  const handleCopy = useCallback(async () => {
-    try {
+  const handleCopy = useCallback(() => {
+    async function copy() {
       await navigator.clipboard.writeText(messageContent);
       hapticSuccess();
       toast.success("Copied to clipboard");
-    } catch {
-      toast.error("Failed to copy");
     }
+
+    copy().catch(() => {
+      toast.error("Failed to copy");
+    });
   }, [messageContent]);
 
-  const handleShare = useCallback(async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: "Recipe Chat",
-          text: messageContent,
-        });
-        hapticSuccess();
-      } catch (error) {
-        // User cancelled or share failed
-        if (!isAbortError(error)) {
-          toast.error("Failed to share");
-        }
-      }
-    } else {
-      // Fallback to copy
-      await handleCopy();
+  const handleShare = useCallback(() => {
+    if (!navigator.share) {
+      handleCopy();
+
+      return;
     }
+
+    async function share() {
+      await navigator.share({ title: "Recipe Chat", text: messageContent });
+      hapticSuccess();
+    }
+
+    share().catch((error) => {
+      if (!isAbortError(error)) {
+        toast.error("Failed to share");
+      }
+    });
   }, [messageContent, handleCopy]);
 
   // Long press detection for mobile
@@ -118,11 +119,11 @@ export function MessageContextMenu({
         {children}
       </ContextMenuTrigger>
       <ContextMenuContent className="w-48">
-        <ContextMenuItem onClick={() => void handleCopy()}>
+        <ContextMenuItem onClick={handleCopy}>
           <Copy className="me-2 size-4" />
           Copy text
         </ContextMenuItem>
-        <ContextMenuItem onClick={() => void handleShare()}>
+        <ContextMenuItem onClick={handleShare}>
           <Share2 className="me-2 size-4" />
           Share
         </ContextMenuItem>

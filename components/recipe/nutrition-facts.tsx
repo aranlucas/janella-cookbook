@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { toast } from "sonner";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCompletion } from "@ai-sdk/react";
@@ -26,13 +27,15 @@ export function NutritionFacts({ recipe, signedIn }: NutritionFactsProps) {
     },
   });
 
-  const handleGenerate = async () => {
-    await complete("", {
+  const handleGenerate = () => {
+    complete("", {
       body: {
         title: recipe.title,
         ingredients: recipe.ingredients,
         servings: recipe.servings,
       },
+    }).catch(() => {
+      toast.error("Could not generate nutrition facts. Try again.");
     });
   };
 
@@ -41,22 +44,12 @@ export function NutritionFacts({ recipe, signedIn }: NutritionFactsProps) {
       <div className="flex items-center justify-between">
         <h2 className="font-display text-2xl font-semibold">Nutrition</h2>
         {signedIn && !hasGenerated && !isLoading && (
-          <Button
-            onClick={() => void handleGenerate()}
-            variant="outline"
-            size="sm"
-            className="text-sm"
-          >
+          <Button onClick={handleGenerate} variant="outline" size="sm" className="text-sm">
             Generate with AI
           </Button>
         )}
         {hasGenerated && !isLoading && (
-          <Button
-            onClick={() => void handleGenerate()}
-            variant="ghost"
-            size="sm"
-            className="text-sm"
-          >
+          <Button onClick={handleGenerate} variant="ghost" size="sm" className="text-sm">
             Regenerate
           </Button>
         )}
