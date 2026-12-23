@@ -1,3 +1,4 @@
+import { DatabaseError, DatabaseUnavailableError } from "@/lib/errors";
 import type { Prisma } from "@prisma/client";
 import { listRecipes, type RecipeCardData } from "@/lib/recipe-queries";
 import { hybridSearch } from "@/lib/search";
@@ -139,4 +140,19 @@ export async function browseRecipes({
     },
     "card",
   );
+}
+
+// Keep navigation usable on a failed list read. Other failures still reach the route boundary.
+export async function loadRecipeList<T>(request: Promise<T>): Promise<T | null> {
+  try {
+    return await request;
+  } catch (error) {
+    if (error instanceof DatabaseError || error instanceof DatabaseUnavailableError) {
+      console.error("Recipe list unavailable", error.code);
+
+      return null;
+    }
+
+    throw error;
+  }
 }

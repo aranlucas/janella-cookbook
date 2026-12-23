@@ -1,3 +1,4 @@
+import { RecipeListError } from "@/components/recipe/recipe-list-error";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { BookOpen } from "lucide-react";
@@ -8,7 +9,7 @@ import { PaginationControls } from "@/components/recipe/pagination-controls";
 import { RecipeGrid } from "@/components/recipe/recipe-grid";
 import { createPageMetadata } from "@/lib/metadata";
 import { prisma } from "@/lib/prisma";
-import { RECIPES_PER_PAGE } from "@/lib/recipe-browse";
+import { loadRecipeList, RECIPES_PER_PAGE } from "@/lib/recipe-browse";
 import { listRecipes } from "@/lib/recipe-queries";
 import { getViewer } from "@/lib/session";
 
@@ -69,11 +70,20 @@ export default async function CookPage({ params, searchParams }: PageProps) {
 
   const currentPage = Math.max(1, Math.floor(Number(page)) || 1);
 
-  const [viewer, { recipes, total }] = await Promise.all([
+  const [viewer, result] = await Promise.all([
     getViewer(),
-    getCookRecipes(cook.id, currentPage),
+    loadRecipeList(getCookRecipes(cook.id, currentPage)),
   ]);
 
+  if (!result) {
+    return (
+      <AppLayout customContent>
+        <RecipeListError />
+      </AppLayout>
+    );
+  }
+
+  const { recipes, total } = result;
   const isSelf = viewer?.id === cook.id;
 
   return (

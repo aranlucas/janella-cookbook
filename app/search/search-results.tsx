@@ -1,3 +1,4 @@
+import { RecipeListError } from "@/components/recipe/recipe-list-error";
 import Link from "next/link";
 import { Clock, UtensilsCrossed } from "lucide-react";
 import { FavoriteMark } from "@/components/recipe/favorite-mark";
@@ -27,7 +28,7 @@ export async function SearchResults({ query }: SearchResultsProps) {
   const searchResult = await hybridSearch(query, {}, 20, 0);
 
   if (searchResult.isErr()) {
-    throw searchResult.error;
+    return <RecipeListError />;
   }
 
   const { results, total } = searchResult.value;

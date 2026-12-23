@@ -1,3 +1,5 @@
+import { loadRecipeList } from "@/lib/recipe-browse";
+import { RecipeListError } from "@/components/recipe/recipe-list-error";
 import { Suspense } from "react";
 import { Heart } from "lucide-react";
 import { listRecipes, type RecipeCardData } from "@/lib/recipe-queries";
@@ -46,7 +48,11 @@ async function FavoritesList() {
     );
   }
 
-  const recipes = await getFavoriteRecipes(viewer.id);
+  const recipes = await loadRecipeList(getFavoriteRecipes(viewer.id));
+
+  if (!recipes) {
+    return <RecipeListError />;
+  }
 
   if (recipes.length === 0) {
     return (

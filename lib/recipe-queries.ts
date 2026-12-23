@@ -79,12 +79,10 @@ export async function readRecipePage<T>(
   where: Prisma.RecipeWhereInput,
   readPage: () => Promise<T>,
 ) {
-  const options = { retries: 2 };
-
   try {
     return await Promise.all([
-      withDatabaseRetry(readPage, options),
-      withDatabaseRetry(() => prisma.recipe.count({ where }), options),
+      withDatabaseRetry(readPage),
+      withDatabaseRetry(() => prisma.recipe.count({ where })),
     ]);
   } catch (error) {
     if (isTransientDatabaseError(thrownValueSchema.parse(error))) {

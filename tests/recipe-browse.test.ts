@@ -5,7 +5,7 @@ import { errAsync } from "neverthrow";
 import { DatabaseUnavailableError, ExternalApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import * as embeddings from "@/lib/embeddings";
-import { browseRecipes } from "@/lib/recipe-browse";
+import { browseRecipes, loadRecipeList } from "@/lib/recipe-browse";
 import { getRecipeBySlug, listRecipes } from "@/lib/recipe-queries";
 import { makeRecipe } from "./fixtures/recipe";
 
@@ -183,7 +183,7 @@ describe("recipe read failures", () => {
       expect(browseRecipes(request)).rejects.toEqual(new DatabaseUnavailableError()),
       vi.runAllTimersAsync(),
     ]);
-    expect(count).toHaveBeenCalledTimes(3);
+    expect(count).toHaveBeenCalledTimes(5);
     expect(findMany).toHaveBeenCalledTimes(1);
   });
 
@@ -200,6 +200,18 @@ describe("recipe read failures", () => {
       expect(count).toHaveBeenCalledTimes(1);
     },
   );
+
+  test("the list UI distinguishes a failed read from a successful empty list", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { findMany } = spyOnRecipeQueries(0);
+    findMany.mockRejectedValueOnce(new Error("private query text")).mockResolvedValue([]);
+
+    await expect(loadRecipeList(browseRecipes(request))).resolves.toBeNull();
+    await expect(loadRecipeList(browseRecipes(request))).resolves.toMatchObject({
+      recipes: [],
+      total: 0,
+    });
+  });
 
   test("successful reads with no matches still return an empty page", async () => {
     const { findMany } = spyOnRecipeQueries(0);
