@@ -75,8 +75,8 @@ async function getCategories() {
         ];
       }),
     ].toSorted((a, b) => b.count - a.count);
-  } catch (error) {
-    console.error("Error fetching categories:", error);
+  } catch {
+    console.error("Error fetching categories");
 
     return [];
   }
