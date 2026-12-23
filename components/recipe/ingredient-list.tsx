@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { scaleQuantity } from "@/lib/scale-recipe";
 import { cn } from "@/lib/utils";
+import { useRecipeScale } from "./recipe-scale-context";
 import type { Ingredient } from "@/types/recipe";
 
 interface IngredientListProps {
@@ -11,6 +13,7 @@ interface IngredientListProps {
 }
 
 export function IngredientList({ ingredients, className }: IngredientListProps) {
+  const { factor } = useRecipeScale();
   const [checked, setChecked] = useState<Set<string>>(new Set());
 
   const toggleIngredient = (id: string) => {
@@ -68,7 +71,9 @@ export function IngredientList({ ingredients, className }: IngredientListProps) 
                     )}
                   >
                     {ingredient.quantity && (
-                      <span className="font-semibold">{ingredient.quantity} </span>
+                      <span className="font-semibold">
+                        {scaleQuantity(ingredient.quantity, factor)}{" "}
+                      </span>
                     )}
                     {ingredient.unit && <span className="font-semibold">{ingredient.unit} </span>}
                     <span>{ingredient.name}</span>

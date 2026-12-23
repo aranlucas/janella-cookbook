@@ -1,6 +1,10 @@
+"use client";
+
 import Link from "next/link";
 import { Star } from "lucide-react";
+import { scaleServings } from "@/lib/scale-recipe";
 import { cn, formatMinutes } from "@/lib/utils";
+import { useRecipeScale } from "./recipe-scale-context";
 import type { Difficulty, Course } from "@/types/recipe";
 
 const starSlots = ["star-1", "star-2", "star-3", "star-4", "star-5"];
@@ -39,11 +43,13 @@ export function RecipeMeta({
   cookCount,
   className,
 }: RecipeMetaProps) {
+  const { factor } = useRecipeScale();
+
   const facts = [
     { label: "Prep", value: prepTime ? formatMinutes(prepTime) : null },
     { label: "Cook", value: cookTime ? formatMinutes(cookTime) : null },
     { label: "Total", value: totalTime ? formatMinutes(totalTime) : null },
-    { label: "Makes", value: servings?.trim() ? servings.trim() : null },
+    { label: "Makes", value: servings?.trim() ? scaleServings(servings.trim(), factor) : null },
   ].filter((fact): fact is Fact => fact.value !== null);
 
   const hasRating = rating !== undefined && rating !== null && rating > 0;
