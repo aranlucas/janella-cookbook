@@ -20,7 +20,7 @@ export async function startPostgres() {
   const url = container.getConnectionUri();
 
   try {
-    await prismaCli(url, ["db", "push"]);
+    await prismaCli(url, ["migrate", "deploy"]);
   } catch (error) {
     await container.stop();
     throw error;

@@ -60,7 +60,7 @@ pnpm exec playwright install --only-shell chromium    # once; add --with-deps on
 pnpm check
 ```
 
-Docker must be running. Vitest and Playwright each start their own pgvector database on a free port, apply the schema and remove it afterwards; they never use your `DATABASE_URL`. Without Docker, `pnpm test --project unit` runs everything except the database suites. Playwright serves the app on port 3000; set `PORT` if that is taken.
+Docker must be running. Vitest and Playwright each start their own pgvector database on a free port, apply the migrations and remove it afterwards; they never use your `DATABASE_URL`. Without Docker, `pnpm test --project unit` runs everything except the database suites. Playwright serves the app on port 3000; set `PORT` if that is taken.
 
 `pnpm check` does not cover live imports or deployed previews. Live import tests need `LIVE_IMPORT_TESTS=1` and a FreeLLMAPI key. For deployed previews see [deployment E2E checks](docs/deployment-e2e.md).
 
