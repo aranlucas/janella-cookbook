@@ -3,11 +3,10 @@ import { Lock } from "lucide-react";
 import { EmptyState } from "@/components/layout/page-state";
 import { canManageRecipe } from "@/lib/permissions";
 import { getViewer } from "@/lib/session";
-import { getRecipeBySlug } from "@/lib/recipe-queries";
+import { getRecipe } from "../get-recipe";
 import { ManualRecipeForm } from "@/components/forms/manual-recipe-form";
 import { AppLayout } from "@/components/layout/app-layout";
 import { createPageMetadata } from "@/lib/metadata";
-import type { RecipeWithRelations } from "@/types/recipe";
 import type { Metadata } from "next";
 
 // Recipe edits must be visible immediately after saving.
@@ -15,16 +14,6 @@ export const dynamic = "force-dynamic";
 
 interface PageProps {
   readonly params: Promise<{ readonly slug: string }>;
-}
-
-async function getRecipe(slug: string): Promise<RecipeWithRelations | null> {
-  try {
-    return await getRecipeBySlug(slug);
-  } catch (error) {
-    console.error("Error fetching recipe:", error);
-
-    return null;
-  }
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

@@ -23,6 +23,7 @@ async function saveManualRecipe(page: Page, title: string, times?: RecipeTimes) 
   }
 
   await page.getByRole("button", { name: "Save recipe", exact: true }).click();
+  await expect(page).toHaveTitle(`${title} | Cookbook`, { timeout: 20000 });
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible({
     timeout: 20000,
   });
@@ -50,6 +51,7 @@ test("cleared preparation time stays cleared after editing and reopening @isolat
   const editPath = `${new URL(page.url()).pathname}/edit`;
 
   await page.goto(editPath);
+  await expect(page).toHaveTitle(`Edit ${title} | Cookbook`);
   const prepTime = page.getByLabel("Prep Time (min)");
   await expect(prepTime).toHaveValue("10");
   await prepTime.fill("");
