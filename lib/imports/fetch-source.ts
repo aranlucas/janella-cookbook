@@ -2,6 +2,7 @@ import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 import http from "node:http";
 import https from "node:https";
+import { RecipeParseError } from "@/lib/errors";
 
 const blocked = new BlockList();
 
@@ -54,7 +55,7 @@ export function fetchRecipeSource(input: string): Promise<string> {
 
   async function follow(url: URL, redirect: number): Promise<string> {
     if (redirect > 4) {
-      throw new Error("Too many redirects. Paste the recipe text instead.");
+      throw new RecipeParseError("Too many redirects. Paste the recipe text instead.");
     }
 
     if (
@@ -63,14 +64,14 @@ export function fetchRecipeSource(input: string): Promise<string> {
       url.password ||
       (url.port && !["80", "443"].includes(url.port))
     ) {
-      throw new Error("Use a public HTTP or HTTPS recipe link.");
+      throw new RecipeParseError("Use a public HTTP or HTTPS recipe link.");
     }
 
     const hostname = url.hostname.replaceAll(/^\[|\]$/g, "");
     const addresses = await lookup(hostname, { all: true });
 
     if (!addresses.length || addresses.some(({ address }) => !isPublicAddress(address))) {
-      throw new Error("Recipe links must point to a public website.");
+      throw new RecipeParseError("Recipe links must point to a public website.");
     }
 
     const result = await new Promise<FetchResult>((resolve, reject) => {
@@ -103,7 +104,9 @@ export function fetchRecipeSource(input: string): Promise<string> {
           if (res.statusCode !== 200) {
             res.resume();
             reject(
-              new Error(`Website returned ${String(res.statusCode)}. Try pasting the recipe text.`),
+              new RecipeParseError(
+                `Website returned ${String(res.statusCode)}. Try pasting the recipe text.`,
+              ),
             );
 
             return;
@@ -115,7 +118,9 @@ export function fetchRecipeSource(input: string): Promise<string> {
             length += chunk.length;
 
             if (length > 2 * 1024 * 1024) {
-              res.destroy(new Error("Recipe page is too large. Paste its text instead."));
+              res.destroy(
+                new RecipeParseError("Recipe page is too large. Paste its text instead."),
+              );
 
               return;
             }

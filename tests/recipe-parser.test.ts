@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { parseIngredientLine } from "@/lib/imports/ingredient-line";
@@ -78,6 +79,10 @@ const requestSchema = z.object({
 });
 
 function mockModelReply(reply: ModelReply) {
+  return mockModelContent(JSON.stringify(reply));
+}
+
+function mockModelContent(content: string) {
   const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
     Response.json({
       id: "test",
@@ -86,7 +91,10 @@ function mockModelReply(reply: ModelReply) {
       choices: [
         {
           index: 0,
-          message: { role: "assistant", content: JSON.stringify(reply) },
+          message: {
+            role: "assistant",
+            content,
+          },
           finish_reason: "stop",
         },
       ],
@@ -193,8 +201,97 @@ describe("AI recipe parsing", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+  });
+
+  test("a rejected photo request keeps image bytes and provider details out of diagnostics", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const photo = Buffer.from("private-photo-fixture");
+
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        Response.json({ error: { message: "private-provider-message" } }, { status: 400 }),
+      );
+
+    vi.stubGlobal("fetch", fetchMock);
+    const { parseRecipeFromPhoto } = await import("@/lib/recipe-parser");
+    const failure = (await parseRecipeFromPhoto(photo))._unsafeUnwrapErr();
+
+    expect(fetchMock.mock.calls[0][1]?.body).toContain(photo.toString("base64"));
+    expect(failure).toMatchObject({
+      code: "EXTERNAL_API_ERROR",
+      statusCode: 502,
+      details: { service: "FreeLLMAPI" },
+    });
+    expect(failure).not.toHaveProperty("cause");
+    expect(failure).toMatchObject({ originalError: undefined });
+
+    const diagnostics = inspect([log.mock.calls, failure, JSON.stringify(failure)], {
+      depth: null,
+    });
+
+    expect(diagnostics).not.toContain(photo.toString("base64"));
+    expect(diagnostics).not.toMatch(
+      /private-provider-message|Extract this written recipe|https?:\/\//,
+    );
+  });
+
+  test("a malformed model reply does not expose the page, output or parse cause", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockModelContent("private-output{");
+    const { parseRecipeFromHtml } = await import("@/lib/recipe-parser");
+    await expect(
+      parseRecipeFromHtml("<p>private-prompt</p>", "https://example.org/private-link"),
+    ).rejects.toMatchObject({
+      code: "EXTERNAL_API_ERROR",
+      message: "FreeLLMAPI API error: Could not read this recipe. Try again or enter it manually.",
+      originalError: undefined,
+    });
+    expect(inspect(log.mock.calls, { depth: null })).not.toMatch(/private-|SyntaxError/);
+  });
+
+  test("a provider rejection gives the cook a recovery path without echoing pasted text", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const session = await import("@/lib/session");
+    vi.spyOn(session, "getViewer").mockResolvedValue({ id: "cook", name: "Cook", role: "member" });
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(
+          Response.json({ error: { message: "private-provider-message" } }, { status: 400 }),
+        ),
+    );
+    const { previewRecipe } = await import("@/lib/imports/actions");
+    const form = new FormData();
+    form.set("source", "text");
+    form.set("content", "private-recipe-text with ingredients and steps");
+    const result = await previewRecipe(form);
+    expect(result.success).toBe(false);
+    expect(result.success ? "" : result.error).toMatch(/try again/i);
+    expect(inspect([log.mock.calls, result], { depth: null })).not.toContain("private-");
+  });
+
+  test("blocked links keep the guidance without retaining the URL", async () => {
+    const { parseRecipeFromUrl } = await import("@/lib/recipe-parser");
+    const error = (await parseRecipeFromUrl("http://127.0.0.1/private-link"))._unsafeUnwrapErr();
+    expect(error.message).toContain("public website");
+    expect(JSON.stringify(error)).not.toContain("private-link");
+  });
+
+  test("transcript fallback failures keep provider messages out of logs and errors", async () => {
+    const { Innertube } = await import("youtubei.js/web");
+    const { YoutubeTranscript } = await import("youtube-transcript");
+    const { getYouTubeTranscript } = await import("@/lib/youtube");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(Innertube, "create").mockRejectedValue(new Error("private-primary"));
+    vi.spyOn(YoutubeTranscript, "fetchTranscript").mockRejectedValue(new Error("private-fallback"));
+    const failure = (await getYouTubeTranscript("abcdefghijk"))._unsafeUnwrapErr();
+    expect(failure.message).toMatch(/paste the recipe text/i);
+    expect(inspect([warn.mock.calls, failure], { depth: null })).not.toContain("private-");
   });
 
   test("sends a strict-mode-compatible schema and cleans the reply", async () => {

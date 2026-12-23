@@ -1,7 +1,7 @@
 import { embed } from "ai";
 import { ok, err, errAsync, ResultAsync } from "neverthrow";
 import { z } from "zod";
-import { ExternalApiError, thrownValueSchema } from "./errors";
+import { ExternalApiError } from "./errors";
 import { embeddingModel } from "./ai";
 import { env } from "./env";
 
@@ -35,11 +35,8 @@ export function generateEmbedding(text: string): ResultAsync<number[], ExternalA
       maxRetries: 0,
       abortSignal: AbortSignal.timeout(5000),
     }),
-    (error) => {
-      const message = error instanceof Error ? error.message : "Unknown embedding error";
-
-      return new ExternalApiError("FreeLLMAPI", message, thrownValueSchema.parse(error));
-    },
+    // Provider errors can include the full recipe search text or a private search query.
+    () => new ExternalApiError("FreeLLMAPI", "Could not generate the embedding."),
   ).andThen((result) => {
     // The router returns the resolved family, including after same-family provider fallback.
     // Dimensions alone cannot detect a wrong model that happens to have the same width.

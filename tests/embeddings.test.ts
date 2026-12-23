@@ -116,7 +116,15 @@ describe("FreeLLMAPI embeddings", () => {
     const { generateEmbedding } = await import("@/lib/embeddings");
     const result = await generateEmbedding("tomato toast");
 
-    expect(result.isErr()).toBe(true);
+    const failure = result._unsafeUnwrapErr();
+
+    expect(failure).toMatchObject({
+      code: "EXTERNAL_API_ERROR",
+      details: { service: "FreeLLMAPI" },
+      originalError: undefined,
+    });
+    expect(failure.message).not.toContain("Provider unavailable");
+    expect(JSON.stringify(failure)).not.toContain("tomato toast");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

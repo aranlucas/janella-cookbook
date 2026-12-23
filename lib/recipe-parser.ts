@@ -1,4 +1,4 @@
-import { generateText, NoObjectGeneratedError, Output, type UserContent } from "ai";
+import { APICallError, generateText, NoObjectGeneratedError, Output, type UserContent } from "ai";
 import { load, type CheerioAPI } from "cheerio";
 import { errAsync, ResultAsync } from "neverthrow";
 import { fetchRecipeSource } from "@/lib/imports/fetch-source";
@@ -11,13 +11,7 @@ import { isCompleteRecipe, readStructuredRecipes } from "@/lib/imports/structure
 import { cleanText } from "@/lib/imports/text";
 import type { ParsedRecipe } from "@/types/recipe";
 import { model } from "./ai";
-import {
-  ExternalApiError,
-  RecipeParseError,
-  thrownValueSchema,
-  toAppError,
-  type AppError,
-} from "./errors";
+import { ExternalApiError, RecipeParseError, AppError } from "./errors";
 import { normalizeRecipeImageUrl } from "./image-url";
 import {
   extractYouTubeVideoId,
@@ -48,7 +42,6 @@ Rules:
 interface RecipeSource {
   /** Shown in error messages, e.g. "page", "video transcript". */
   readonly label: string;
-  readonly url?: string;
   /** Title to use when the source has none (pasted text, photos). */
   readonly fallbackTitle?: string;
 }
@@ -62,15 +55,15 @@ function requireCompleteRecipe(recipe: CleanParsedRecipe, source: RecipeSource):
   const title = recipe.title ?? source.fallbackTitle;
 
   if (!title) {
-    throw new RecipeParseError(`Could not find a recipe title in the ${source.label}`, source.url);
+    throw new RecipeParseError(`Could not find a recipe title in the ${source.label}`);
   }
 
   if (recipe.ingredients.length === 0) {
-    throw new RecipeParseError(`Could not find any ingredients in the ${source.label}`, source.url);
+    throw new RecipeParseError(`Could not find any ingredients in the ${source.label}`);
   }
 
   if (recipe.instructions.length === 0) {
-    throw new RecipeParseError(`Could not find any steps in the ${source.label}`, source.url);
+    throw new RecipeParseError(`Could not find any steps in the ${source.label}`);
   }
 
   return { ...recipe, title };
@@ -82,8 +75,10 @@ async function generateRecipe(
   content: UserContent,
   source: RecipeSource,
 ): Promise<ParsedRecipe> {
+  let output: CleanParsedRecipe;
+
   try {
-    const { output } = await generateText({
+    const result = await generateText({
       model,
       output: Output.object({
         name: "Recipe",
@@ -94,32 +89,32 @@ async function generateRecipe(
       messages: [{ role: "user", content }],
     });
 
-    return requireCompleteRecipe(output, source);
+    output = result.output;
   } catch (error) {
-    if (error instanceof RecipeParseError) {
-      throw error;
-    }
+    // SDK errors can carry the full prompt, source image and raw response.
+    const category = NoObjectGeneratedError.isInstance(error)
+      ? "invalid output"
+      : APICallError.isInstance(error)
+        ? "provider request failed"
+        : "generation failed";
 
-    // For unusable output, the raw reply shows whether the model truncated, refused or ignored the schema.
-    console.error(
-      `Recipe model failed to read the ${source.label}:`,
-      NoObjectGeneratedError.isInstance(error)
-        ? { finishReason: error.finishReason, cause: error.cause, text: error.text?.slice(0, 2000) }
-        : error,
-    );
-
-    const thrownValue = thrownValueSchema.parse(error);
+    console.error("Recipe model failed:", source.label, category);
 
     throw new ExternalApiError(
       "FreeLLMAPI",
-      `Failed to read the recipe ${source.label}: ${thrownValue instanceof Error ? thrownValue.message : "Unknown error"}`,
-      thrownValue,
+      "Could not read this recipe. Try again or enter it manually.",
     );
   }
+
+  return requireCompleteRecipe(output, source);
 }
 
 function attempt<T>(promise: Promise<T>): ResultAsync<T, AppError> {
-  return ResultAsync.fromPromise(promise, (error) => toAppError(thrownValueSchema.parse(error)));
+  return ResultAsync.fromPromise(promise, (error) =>
+    error instanceof RecipeParseError || error instanceof ExternalApiError
+      ? error
+      : new AppError("Could not read this recipe. Try entering it manually.", "UNKNOWN_ERROR"),
+  );
 }
 
 /** Recipe image: schema.org data, then Open Graph, then Twitter Card. */
@@ -174,7 +169,7 @@ export async function parseRecipeFromHtml(html: string, href: string): Promise<P
   const $ = load(html);
   const structured = readStructuredRecipes(html);
   const imageUrl = pageImage($, href, structured);
-  const source = { label: "page", url: href };
+  const source = { label: "page" };
   const complete = structured.find(isCompleteRecipe);
 
   if (complete) {
@@ -194,9 +189,12 @@ async function fetchPage(url: string): Promise<string> {
   try {
     return await fetchRecipeSource(url);
   } catch (error) {
+    if (error instanceof RecipeParseError) {
+      throw error;
+    }
+
     throw new RecipeParseError(
-      `Failed to fetch recipe: ${error instanceof Error ? error.message : "Unknown error"}`,
-      url,
+      "Could not open the recipe page. Check the link or paste its text instead.",
     );
   }
 }
@@ -223,7 +221,7 @@ export function parseRecipeFromText(text: string): ResultAsync<ParsedRecipe, App
 
 /** Parse a fetched YouTube transcript, with the description when there is one. */
 export async function parseRecipeFromTranscript(
-  url: string,
+  _url: string,
   transcript: TranscriptResult,
   thumbnailUrl: string,
 ): Promise<ParsedRecipe> {
@@ -232,7 +230,7 @@ export async function parseRecipeFromTranscript(
   const label = fromDescription ? "video description" : "video transcript";
 
   if (text.trim().length < 50) {
-    throw new RecipeParseError(`The ${label} is too short to extract a recipe`, url);
+    throw new RecipeParseError(`The ${label} is too short to extract a recipe`);
   }
 
   const content = [
@@ -246,7 +244,7 @@ export async function parseRecipeFromTranscript(
   const recipe = await generateRecipe(
     "The source is a YouTube cooking video. When both are present, the description often lists exact ingredient amounts and the transcript describes the method; combine them. Use the video title for the recipe name if the source names no dish.",
     content.slice(0, MAX_INPUT_CHARS),
-    { label, url },
+    { label },
   );
 
   return { ...recipe, imageUrl: thumbnailUrl };

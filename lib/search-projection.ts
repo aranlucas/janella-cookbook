@@ -54,7 +54,7 @@ export function createRecipeSearchProjection<Transaction>(
         )
         .match(
           () => {},
-          (error) => console.error("Background embedding generation failed:", error),
+          (error) => console.error("Background embedding generation failed:", error.code),
         );
     };
   }
