@@ -49,3 +49,28 @@ test("filters reuse grouped options and include unclassified recipes in the tota
     },
   });
 });
+
+test("an empty cookbook offers no filters and no invented cooking time", async () => {
+  vi.spyOn(prisma.recipe, "findMany").mockResolvedValue([]);
+  vi.spyOn(prisma.tag, "findMany").mockResolvedValue([]);
+  vi.spyOn(prisma.recipe, "count").mockResolvedValue(0);
+  vi.spyOn(prisma.recipe, "groupBy").mockResolvedValue([]);
+  vi.mocked(vi.spyOn(prisma.recipe, "aggregate"), { partial: true }).mockResolvedValue({
+    _count: { id: 0 },
+    _min: { totalTime: null },
+    _max: { totalTime: null },
+  });
+
+  const response = await GET();
+  expect(await response.json()).toMatchObject({
+    success: true,
+    data: {
+      cuisines: [],
+      courses: [],
+      difficulties: [],
+      tags: [],
+      timeRange: { min: 0, max: 0 },
+      counts: { total: 0, favorites: 0, byCourse: {}, byDifficulty: {} },
+    },
+  });
+});
