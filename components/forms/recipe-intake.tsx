@@ -269,12 +269,8 @@ export function RecipeIntake({ initialLink }: RecipeIntakeProps) {
       return;
     }
 
-    try {
-      remember("text", await selected.text());
-      setError("");
-    } catch {
-      setError("Could not read that file. Try pasting its text.");
-    }
+    remember("text", await selected.text());
+    setError("");
   }
 
   function extract() {
@@ -382,7 +378,11 @@ export function RecipeIntake({ initialLink }: RecipeIntakeProps) {
                     id="recipe-text-file"
                     type="file"
                     accept=".txt,text/plain"
-                    onChange={(event) => void handleTextFile(event)}
+                    onChange={(event) => {
+                      handleTextFile(event).catch(() => {
+                        setError("Could not read that file. Try pasting its text.");
+                      });
+                    }}
                   />
                 </div>
               )}

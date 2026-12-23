@@ -302,7 +302,14 @@ export function ManualRecipeForm({
     <div>
       <Form {...form}>
         <form
-          onSubmit={(event) => void handleSubmit(onSubmit, handleInvalid)(event)}
+          onSubmit={(event) => {
+            handleSubmit(
+              onSubmit,
+              handleInvalid,
+            )(event).catch(() => {
+              setSaveError("Could not submit the recipe. Your draft is still here.");
+            });
+          }}
           className="flex flex-col gap-8"
         >
           {saveError && (

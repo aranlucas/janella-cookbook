@@ -46,6 +46,23 @@ test.describe("Recipe intake @isolated", () => {
     await expect(page).not.toHaveURL(/\/edit$/);
     await expect(page.getByText("saffron", { exact: true })).toBeVisible();
   });
+  test("an unreadable file preserves pasted recipe text and offers recovery", async ({ page }) => {
+    await page.goto("/recipes/new");
+    await page.getByRole("button", { name: /Text Paste/ }).click();
+    const text = page.getByLabel("Recipe text", { exact: true });
+    await text.fill("Toast the bread until golden.");
+    await page.evaluate(() => {
+      File.prototype.text = () =>
+        Promise.reject(new DOMException("File unavailable", "NotReadableError"));
+    });
+    await page.getByLabel(/Or open a plain-text file/).setInputFiles({
+      name: "toast.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("unavailable"),
+    });
+    await expect(page.getByRole("alert").filter({ hasText: "Try pasting its text" })).toBeVisible();
+    await expect(text).toHaveValue("Toast the bread until golden.");
+  });
   test("rejects unsupported photo files without losing the source selection", async ({ page }) => {
     await page.goto("/recipes/new");
     await page.getByRole("button", { name: /Photo Recipe/ }).click();
