@@ -165,6 +165,55 @@ describe("versioned embedding database", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  test("merged vector and keyword pages reach every match once and report the full count", async () => {
+    // Three recipes match only by meaning, three only by keyword, and "Tomato toast" matches last
+    // both ways. Being in both lists ranks it first, although it is beyond either list's first page.
+    const similar = (zeros: number) => vector.map((value, index) => (index < zeros ? 0 : value));
+    const unrelated = vector.map((value, index) => (index % 2 ? value : -value));
+
+    await prisma.recipe.update({
+      where: { id: recipeId },
+      data: { updatedAt: new Date(Date.UTC(2020, 0, 1)) },
+    });
+    await persistRecipeEmbedding(recipeId, similar(400), "tomato toast");
+
+    const others = await Promise.all(
+      [1, 2, 3].flatMap((rank) =>
+        [
+          { searchText: `stew ${rank}`, embedding: similar(rank * 100) },
+          { searchText: `tomato soup ${rank}`, embedding: unrelated },
+        ].map(async ({ searchText, embedding }) => {
+          const { id } = await prisma.recipe.create({
+            data: {
+              title: searchText,
+              slug: randomUUID(),
+              cuisine,
+              sourceType: "MANUAL",
+              searchText,
+            },
+          });
+
+          await persistRecipeEmbedding(id, embedding, searchText);
+
+          return id;
+        }),
+      ),
+    );
+
+    const pages = await Promise.all(
+      [0, 1, 2, 3, 4, 5, 6, 7].map(async (offset) =>
+        (await hybridSearch("tomato", { cuisine: [cuisine] }, 1, offset))._unsafeUnwrap(),
+      ),
+    );
+
+    const ids = pages.flatMap(({ results }) => results.map(({ recipe }) => recipe.id));
+
+    expect(pages.map(({ total }) => total)).toEqual(pages.map(() => 7));
+    expect(pages.at(-1)?.results).toEqual([]);
+    expect(ids[0]).toBe(recipeId);
+    expect(ids.toSorted()).toEqual([recipeId, ...others].toSorted());
+  });
+
   test("hybrid search skips stale vectors and uses a matching index as soon as it is ready", async () => {
     await persistRecipeEmbedding(recipeId, vector, "tomato toast");
     await prisma.recipe.update({ where: { id: recipeId }, data: { searchText: "potato soup" } });

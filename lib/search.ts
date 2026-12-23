@@ -1,6 +1,6 @@
 import { ResultAsync } from "neverthrow";
 import { prisma } from "./prisma";
-import { readRecipePage, recipeRelations } from "./recipe-queries";
+import { readRecipePage, readRecipes, recipeRelations } from "./recipe-queries";
 import { enhanceSearchQuery, embeddingSpace, embeddingDimensions } from "./embeddings";
 import { embedSearchQuery } from "./query-embedding";
 import {
@@ -33,11 +33,19 @@ interface EmbeddingAvailability {
 
 type AvailabilityRows = [EmbeddingAvailability];
 
-interface ScoredRecipe {
-  recipe: RecipeWithRelations;
-  score: number;
-  highlights?: readonly string[];
+interface RankedRecipe {
+  readonly id: string;
 }
+
+interface ScoredRecipe extends RankedRecipe {
+  readonly score: number;
+}
+
+// The id breaks ties, so a recipe never moves between two pages of the same search.
+const keywordOrder = [
+  { updatedAt: "desc" },
+  { id: "asc" },
+] satisfies Prisma.RecipeOrderByWithRelationInput[];
 
 function buildFilterConditions(filters: SearchFilters): Prisma.Sql[] {
   const conditions: Prisma.Sql[] = [
@@ -98,13 +106,7 @@ export function semanticSearch(
     );
 }
 
-async function semanticSearchWithEmbedding(
-  queryEmbedding: readonly number[],
-  query: string,
-  filters: SearchFilters,
-  limit: number,
-  offset: number,
-): Promise<SearchOutput> {
+function semanticMatches(queryEmbedding: readonly number[], filters: SearchFilters): Prisma.Sql {
   const embeddingString = `[${queryEmbedding.join(",")}]`;
 
   // CASE prevents evaluating distance for another family, even if the planner reorders filters.
@@ -114,7 +116,7 @@ async function semanticSearchWithEmbedding(
     ELSE NULL
   END`;
 
-  const matches = Prisma.sql`
+  return Prisma.sql`
     SELECT * FROM (
       SELECT r.id, ${similarityExpression} AS similarity
       FROM "Recipe" r
@@ -123,6 +125,16 @@ async function semanticSearchWithEmbedding(
     ) AS candidates
     WHERE similarity > 0.35
   `;
+}
+
+async function semanticSearchWithEmbedding(
+  queryEmbedding: readonly number[],
+  query: string,
+  filters: SearchFilters,
+  limit: number,
+  offset: number,
+): Promise<SearchOutput> {
+  const matches = semanticMatches(queryEmbedding, filters);
 
   let results: SemanticSearchRow[];
 
@@ -130,7 +142,7 @@ async function semanticSearchWithEmbedding(
     results = await prisma.$queryRaw`
       SELECT id, similarity, COUNT(*) OVER () AS total
       FROM (${matches}) AS matches
-      ORDER BY similarity DESC
+      ORDER BY similarity DESC, id
       LIMIT ${limit}
       OFFSET ${offset}
     `;
@@ -153,25 +165,36 @@ async function semanticSearchWithEmbedding(
     }
   }
 
-  const recipes = results.length
-    ? await prisma.recipe.findMany({
-        where: { id: { in: results.map((result) => result.id) } },
-        include: recipeRelations,
-        omit: { saveKey: true },
-      })
-    : [];
+  return {
+    results: await loadResults(
+      results.map(({ id, similarity }) => ({ id, score: similarity })),
+      query,
+    ),
+    total,
+  };
+}
+
+/** Load the recipes on one page of a ranking, in ranked order. */
+async function loadResults(page: readonly ScoredRecipe[], query: string): Promise<SearchResult[]> {
+  if (!page.length) {
+    return [];
+  }
+
+  const recipes = await readRecipes(() =>
+    prisma.recipe.findMany({
+      where: { id: { in: page.map(({ id }) => id) } },
+      include: recipeRelations,
+      omit: { saveKey: true },
+    }),
+  );
 
   const recipesById = new Map(recipes.map((recipe) => [recipe.id, recipe]));
 
-  const enrichedResults: SearchResult[] = results.flatMap(({ id, similarity }) => {
+  return page.flatMap(({ id, score }) => {
     const recipe = recipesById.get(id);
 
-    return recipe
-      ? [{ recipe, score: similarity, highlights: generateHighlights(recipe, query) }]
-      : [];
+    return recipe ? [{ recipe, score, highlights: generateHighlights(recipe, query) }] : [];
   });
-
-  return { results: enrichedResults, total };
 }
 
 export function keywordSearch(
@@ -185,12 +208,7 @@ export function keywordSearch(
   );
 }
 
-async function keywordSearchImpl(
-  query: string,
-  filters: SearchFilters,
-  limit: number,
-  offset: number,
-): Promise<SearchOutput> {
+function keywordMatches(query: string, filters: SearchFilters): Prisma.RecipeWhereInput {
   const searchTerms = query.toLowerCase().split(/\s+/).filter(Boolean);
 
   const filterConditions: Prisma.RecipeWhereInput[] = [
@@ -201,37 +219,45 @@ async function keywordSearchImpl(
     ...(filters.favoritedBy ? [{ favoritedBy: { some: { userId: filters.favoritedBy } } }] : []),
   ];
 
-  const where: Prisma.RecipeWhereInput =
-    searchTerms.length === 0
-      ? filterConditions.length > 0
-        ? { AND: filterConditions }
-        : {}
-      : {
-          AND: [
-            {
-              AND: searchTerms.map((term) => ({
-                OR: [
-                  {
-                    title: { contains: term, mode: "insensitive" as const },
+  return searchTerms.length === 0
+    ? filterConditions.length > 0
+      ? { AND: filterConditions }
+      : {}
+    : {
+        AND: [
+          {
+            AND: searchTerms.map((term) => ({
+              OR: [
+                {
+                  title: { contains: term, mode: "insensitive" as const },
+                },
+                {
+                  description: {
+                    contains: term,
+                    mode: "insensitive" as const,
                   },
-                  {
-                    description: {
-                      contains: term,
-                      mode: "insensitive" as const,
-                    },
+                },
+                {
+                  searchText: {
+                    contains: term,
+                    mode: "insensitive" as const,
                   },
-                  {
-                    searchText: {
-                      contains: term,
-                      mode: "insensitive" as const,
-                    },
-                  },
-                ],
-              })),
-            },
-            ...filterConditions,
-          ],
-        };
+                },
+              ],
+            })),
+          },
+          ...filterConditions,
+        ],
+      };
+}
+
+async function keywordSearchImpl(
+  query: string,
+  filters: SearchFilters,
+  limit: number,
+  offset: number,
+): Promise<SearchOutput> {
+  const where = keywordMatches(query, filters);
 
   const [recipes, total] = await readRecipePage(where, () =>
     prisma.recipe.findMany({
@@ -240,7 +266,7 @@ async function keywordSearchImpl(
       omit: { saveKey: true },
       take: limit,
       skip: offset,
-      orderBy: { updatedAt: "desc" },
+      orderBy: keywordOrder,
     }),
   );
 
@@ -290,70 +316,53 @@ async function hybridSearchImpl(
     return keywordSearchImpl(query, filters, limit, offset);
   }
 
-  const [semanticResult, keywordResult] = await Promise.all([
-    semanticSearch(query, filters, limit * 2, 0),
-    keywordSearch(query, filters, limit * 2, 0),
-  ]);
+  const semanticRanking = await rankSemantically(query, filters);
 
-  if (keywordResult.isErr()) {
-    throw keywordResult.error;
-  }
-
-  if (semanticResult.isErr()) {
+  if (semanticRanking.isErr()) {
     console.warn("Semantic search failed, using keyword only");
 
-    // Reuse the ranked candidates only if they cover the requested keyword page.
-    const { results, total } = keywordResult.value;
-
-    if (offset + limit <= results.length || results.length === total) {
-      return { results: results.slice(offset, offset + limit), total };
-    }
-
-    // Deeper pages still need a query with the caller's original offset.
     return keywordSearchImpl(query, filters, limit, offset);
   }
 
-  const semanticResults = semanticResult.value;
-  const keywordResults = keywordResult.value;
+  const keywordRanking = await readRecipes(() =>
+    prisma.recipe.findMany({
+      where: keywordMatches(query, filters),
+      select: { id: true },
+      orderBy: keywordOrder,
+    }),
+  );
 
-  const scores = new Map<string, ScoredRecipe>();
+  // A recipe can rank low in both lists and still lead the merged one, so a page is only right
+  // when every match is ranked first. Ids are enough for that; load recipes for this page alone.
+  const scores = new Map<string, number>();
 
-  for (const [index, result] of semanticResults.results.entries()) {
-    const rrf = 1 / (60 + index); // k=60 is a common constant
-    scores.set(result.recipe.id, {
-      recipe: result.recipe,
-      score: rrf,
-      highlights: result.highlights,
-    });
-  }
-
-  for (const [index, result] of keywordResults.results.entries()) {
-    const rrf = 1 / (60 + index);
-    const existing = scores.get(result.recipe.id);
-
-    if (existing) {
-      existing.score += rrf;
-
-      if (result.highlights) {
-        existing.highlights = [...(existing.highlights ?? []), ...result.highlights];
-      }
-    } else {
-      scores.set(result.recipe.id, {
-        recipe: result.recipe,
-        score: rrf,
-        highlights: result.highlights,
-      });
+  for (const ranking of [semanticRanking.value, keywordRanking]) {
+    for (const [index, { id }] of ranking.entries()) {
+      // Reciprocal Rank Fusion; k=60 is a common constant.
+      scores.set(id, (scores.get(id) ?? 0) + 1 / (60 + index));
     }
   }
 
-  const combined = Array.from(scores.values())
+  const page = Array.from(scores, ([id, score]) => ({ id, score }))
     .toSorted((a, b) => b.score - a.score)
     .slice(offset, offset + limit);
 
-  return {
-    results: combined,
-    total: scores.size,
-  };
+  return { results: await loadResults(page, query), total: scores.size };
+}
+
+function rankSemantically(
+  query: string,
+  filters: SearchFilters,
+): ResultAsync<RankedRecipe[], AppError> {
+  return embedSearchQuery(enhanceSearchQuery(query)).andThen((queryEmbedding) =>
+    ResultAsync.fromPromise(
+      prisma.$queryRaw<RankedRecipe[]>`
+        SELECT id FROM (${semanticMatches(queryEmbedding, filters)}) AS matches
+        ORDER BY similarity DESC, id
+      `,
+      (error) => toAppError(thrownValueSchema.parse(error)),
+    ),
+  );
 }
 
 function generateHighlights(recipe: RecipeWithRelations, query: string): string[] {
