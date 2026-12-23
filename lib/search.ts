@@ -10,12 +10,7 @@ import {
   toAppError,
   type AppError,
 } from "./errors";
-import type {
-  SearchFilters,
-  SearchResult,
-  RecipeWithRelations,
-  FilterOptions,
-} from "@/types/recipe";
+import type { SearchFilters, SearchResult, RecipeWithRelations } from "@/types/recipe";
 import { Prisma } from "@prisma/client";
 
 type SearchOutput = { results: SearchResult[]; total: number };
@@ -389,60 +384,4 @@ function generateHighlights(recipe: RecipeWithRelations, query: string): string[
   }
 
   return highlights.slice(0, 3);
-}
-
-export function getFilterOptions(): ResultAsync<FilterOptions, AppError> {
-  return ResultAsync.fromPromise(getFilterOptionsImpl(), (error) =>
-    error instanceof DatabaseError ? error : toAppError(thrownValueSchema.parse(error)),
-  );
-}
-
-async function getFilterOptionsImpl() {
-  try {
-    const [cuisines, courses, difficulties, tags, maxTime] = await Promise.all([
-      prisma.recipe.groupBy({
-        by: ["cuisine"],
-        _count: true,
-        where: { cuisine: { not: null } },
-      }),
-      prisma.recipe.groupBy({
-        by: ["course"],
-        _count: true,
-        where: { course: { not: null } },
-      }),
-      prisma.recipe.groupBy({
-        by: ["difficulty"],
-        _count: true,
-      }),
-      prisma.tag.findMany({
-        include: {
-          _count: { select: { recipes: true } },
-        },
-      }),
-      prisma.recipe.aggregate({
-        _max: { totalTime: true },
-      }),
-    ]);
-
-    return {
-      cuisines: cuisines.flatMap((item) =>
-        item.cuisine === null ? [] : [{ value: item.cuisine, count: item["_count"] }],
-      ),
-      courses: courses.flatMap((item) =>
-        item.course === null ? [] : [{ value: item.course, count: item["_count"] }],
-      ),
-      difficulties: difficulties.map((d) => ({
-        value: d.difficulty,
-        count: d["_count"],
-      })),
-      tags: tags.map((t) => ({
-        value: t.name,
-        slug: t.slug,
-        count: t["_count"].recipes,
-      })),
-      maxTotalTime: maxTime["_max"].totalTime ?? 120,
-    };
-  } catch (error) {
-    throw new DatabaseError("fetch filter options", String(error));
-  }
 }

@@ -104,11 +104,3 @@ export interface ParsedRecipe {
   readonly course?: Course;
   readonly imageUrl?: string;
 }
-
-export interface FilterOptions {
-  readonly cuisines: readonly { value: string; count: number }[];
-  readonly courses: readonly { value: Course; count: number }[];
-  readonly difficulties: readonly { value: Difficulty; count: number }[];
-  readonly tags: readonly { value: string; slug: string; count: number }[];
-  readonly maxTotalTime: number;
-}
