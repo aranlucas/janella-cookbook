@@ -5,7 +5,7 @@ import { errAsync } from "neverthrow";
 import { DatabaseUnavailableError, ExternalApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import * as embeddings from "@/lib/embeddings";
-import { browseRecipes, loadRecipeList } from "@/lib/recipe-browse";
+import { browseRecipes, loadRecipeList, recipePageSchema } from "@/lib/recipe-browse";
 import { getRecipeBySlug, listRecipes } from "@/lib/recipe-queries";
 import { makeRecipe } from "./fixtures/recipe";
 
@@ -85,6 +85,36 @@ function spyOnRecipeQueries(total: number) {
 
   return { embedding, findMany, count };
 }
+
+describe("recipe page parameters", () => {
+  test.each([
+    { page: undefined },
+    { page: "" },
+    { page: "bad" },
+    { page: "0" },
+    { page: "-2" },
+    { page: "2.5" },
+    { page: "Infinity" },
+    { page: "1e309" },
+    { page: "9007199254740991" },
+    { page: "50002" },
+    { page: ["2", "3"] },
+  ])("falls back to page one for $page", ({ page }) => {
+    expect(recipePageSchema.parse(page)).toBe(1);
+  });
+
+  test.each([
+    { page: "1", skip: 0 },
+    { page: "3", skip: 40 },
+    { page: "50001", skip: 1_000_000 },
+  ])("page $page requests offset $skip", async ({ page, skip }) => {
+    const { findMany } = spyOnRecipeQueries(0);
+    findMany.mockResolvedValue([]);
+    const result = await browseRecipes({ page: recipePageSchema.parse(page), sort: "recent" });
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ skip, take: 20 }));
+    expect(result.recipes).toEqual([]);
+  });
+});
 
 describe("browsing a category", () => {
   test("a course link filters by course instead of searching recipe text", async () => {
