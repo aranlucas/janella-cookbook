@@ -2,17 +2,21 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { errAsync } from "neverthrow";
-import { ExternalApiError } from "@/lib/errors";
+import { DatabaseUnavailableError, ExternalApiError } from "@/lib/errors";
 import { prisma } from "@/lib/prisma";
 import * as embeddings from "@/lib/embeddings";
 import { browseRecipes } from "@/lib/recipe-browse";
 import { getRecipeBySlug, listRecipes } from "@/lib/recipe-queries";
 import { makeRecipe } from "./fixtures/recipe";
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 // Search needs details to rank recipes, but the grid should only receive the card fields.
 test("search cards keep the byline without shipping the recipe body to the client", async () => {
+  vi.spyOn(prisma, "$queryRaw").mockResolvedValue([{ available: false }]);
   spyOnRecipeQueries(1);
   const page = await browseRecipes({ query: "soup", page: 1, sort: "title" });
 
@@ -134,5 +138,72 @@ describe("browsing a category", () => {
     expect(result).toEqual({ recipes: [], total: 0 });
     expect(findMany).not.toHaveBeenCalled();
     expect(count).not.toHaveBeenCalled();
+  });
+});
+
+describe("recipe read failures", () => {
+  const request = { page: 1, sort: "recent" } as const;
+  const closed = Object.assign(new Error("private query text"), { code: "P1017" });
+
+  test("a dropped page read recovers without repeating the successful count", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { findMany, count } = spyOnRecipeQueries(1);
+    findMany.mockRejectedValueOnce(closed);
+    const result = browseRecipes(request);
+    expect(count).toHaveBeenCalledTimes(1);
+    await vi.runAllTimersAsync();
+    expect((await result).recipes.map(({ id }) => id)).toEqual(["side"]);
+    expect(findMany).toHaveBeenCalledTimes(2);
+    expect(count).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(closed.message);
+  });
+
+  test("retrying a keyword count keeps the original model call and keyword rows", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(prisma, "$queryRaw").mockResolvedValue([{ available: true }]);
+    const { findMany, count, embedding } = spyOnRecipeQueries(1);
+    count.mockRejectedValueOnce(closed);
+    const result = browseRecipes({ ...request, query: "soup" });
+    await vi.runAllTimersAsync();
+    expect((await result).total).toBe(1);
+    expect(embedding).toHaveBeenCalledTimes(1);
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(count).toHaveBeenCalledTimes(2);
+  });
+
+  test("a persistent disconnect stops and fails the page without disclosing the query", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { findMany, count } = spyOnRecipeQueries(1);
+    count.mockRejectedValue(closed);
+
+    await Promise.all([
+      expect(browseRecipes(request)).rejects.toEqual(new DatabaseUnavailableError()),
+      vi.runAllTimersAsync(),
+    ]);
+    expect(count).toHaveBeenCalledTimes(3);
+    expect(findMany).toHaveBeenCalledTimes(1);
+  });
+
+  test.each(["", "private query text"])(
+    "a permanent failure for '%s' never becomes zero matches",
+    async (query) => {
+      vi.spyOn(prisma, "$queryRaw").mockResolvedValue([{ available: false }]);
+      const { findMany, count } = spyOnRecipeQueries(0);
+      findMany.mockRejectedValue(Object.assign(new Error("private query text"), { code: "P2022" }));
+      await expect(browseRecipes({ ...request, query })).rejects.toMatchObject({
+        code: "DATABASE_ERROR",
+      });
+      expect(findMany).toHaveBeenCalledTimes(1);
+      expect(count).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test("successful reads with no matches still return an empty page", async () => {
+    const { findMany } = spyOnRecipeQueries(0);
+    findMany.mockResolvedValue([]);
+    await expect(browseRecipes(request)).resolves.toMatchObject({ recipes: [], total: 0 });
   });
 });

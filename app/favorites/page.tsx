@@ -19,22 +19,16 @@ export const metadata: Metadata = createPageMetadata({
 export const dynamic = "force-dynamic";
 
 async function getFavoriteRecipes(userId: string): Promise<readonly RecipeCardData[]> {
-  try {
-    const { recipes } = await listRecipes(
-      {
-        favoritedBy: userId,
-        limit: 100,
-        orderBy: { title: "asc" },
-      },
-      "card",
-    );
+  const { recipes } = await listRecipes(
+    {
+      favoritedBy: userId,
+      limit: 100,
+      orderBy: { title: "asc" },
+    },
+    "card",
+  );
 
-    return recipes;
-  } catch (error) {
-    console.error("Error fetching favorite recipes:", error);
-
-    return [];
-  }
+  return recipes;
 }
 
 async function FavoritesList() {

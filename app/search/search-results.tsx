@@ -24,17 +24,13 @@ function extraHighlights(
 }
 
 export async function SearchResults({ query }: SearchResultsProps) {
-  let results: SearchResult[] = [];
-  let total = 0;
-
   const searchResult = await hybridSearch(query, {}, 20, 0);
 
-  if (searchResult.isOk()) {
-    results = searchResult.value.results;
-    total = searchResult.value.total;
-  } else {
-    console.error("Search error:", searchResult.error);
+  if (searchResult.isErr()) {
+    throw searchResult.error;
   }
+
+  const { results, total } = searchResult.value;
 
   if (results.length === 0) {
     return (

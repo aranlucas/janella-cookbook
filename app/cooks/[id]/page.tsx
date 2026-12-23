@@ -36,21 +36,15 @@ async function getCook(id: string) {
   }
 }
 
-async function getCookRecipes(cookId: string, page: number) {
-  try {
-    return await listRecipes(
-      {
-        createdById: cookId,
-        limit: RECIPES_PER_PAGE,
-        offset: (page - 1) * RECIPES_PER_PAGE,
-      },
-      "card",
-    );
-  } catch (error) {
-    console.error("Error fetching a cook's recipes:", error);
-
-    return { recipes: [], total: 0 };
-  }
+function getCookRecipes(cookId: string, page: number) {
+  return listRecipes(
+    {
+      createdById: cookId,
+      limit: RECIPES_PER_PAGE,
+      offset: (page - 1) * RECIPES_PER_PAGE,
+    },
+    "card",
+  );
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {

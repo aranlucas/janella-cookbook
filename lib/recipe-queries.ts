@@ -1,5 +1,11 @@
 import type { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import {
+  DatabaseError,
+  DatabaseUnavailableError,
+  isTransientDatabaseError,
+  thrownValueSchema,
+} from "@/lib/errors";
+import { prisma, withDatabaseRetry } from "@/lib/prisma";
 import type { RecipeListInput } from "@/lib/validations";
 import type { RecipeWithRelations } from "@/types/recipe";
 
@@ -66,6 +72,27 @@ export interface RecipeList<T> {
   readonly limit: number;
   readonly offset: number;
   readonly hasMore: boolean;
+}
+
+// Retry each read independently. A failed count must not replay a page or a search model call.
+export async function readRecipePage<T>(
+  where: Prisma.RecipeWhereInput,
+  readPage: () => Promise<T>,
+) {
+  const options = { retries: 2 };
+
+  try {
+    return await Promise.all([
+      withDatabaseRetry(readPage, options),
+      withDatabaseRetry(() => prisma.recipe.count({ where }), options),
+    ]);
+  } catch (error) {
+    if (isTransientDatabaseError(thrownValueSchema.parse(error))) {
+      throw new DatabaseUnavailableError();
+    }
+
+    throw new DatabaseError("recipe list", "Could not load recipes");
+  }
 }
 
 // The app and MCP use identical filters and pagination, with different projections.
@@ -135,7 +162,7 @@ export async function listRecipes(
     orderBy,
   };
 
-  function readPage() {
+  function readPage(): Promise<RecipeCardData[] | RecipeSummary[] | RecipeWithRelations[]> {
     if (view === "card") {
       return prisma.recipe.findMany({ ...query, select: recipeCardSelect });
     }
@@ -147,7 +174,7 @@ export async function listRecipes(
     return prisma.recipe.findMany({ ...query, include: recipeRelations, omit: { saveKey: true } });
   }
 
-  const [recipes, total] = await Promise.all([readPage(), prisma.recipe.count({ where })]);
+  const [recipes, total] = await readRecipePage(where, readPage);
 
   return { recipes, total, limit, offset, hasMore: offset + recipes.length < total };
 }
