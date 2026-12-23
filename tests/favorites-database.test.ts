@@ -7,8 +7,7 @@ import { listRecipes } from "@/lib/recipe-queries";
 import { setFavorite } from "@/lib/recipe-service";
 import { keywordSearch } from "@/lib/search";
 
-// Requires an isolated pgvector database. CI opts in after applying the schema.
-describe.skipIf(process.env.RUN_EMBEDDING_DB_TESTS !== "1")("favorites in the database", () => {
+describe("favorites in the database", () => {
   const run = randomUUID();
   const member = (name: string) => ({ id: `${name}-${run}`, name, role: "member" as const });
   const ana = member("ana");

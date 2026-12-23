@@ -8,7 +8,7 @@ export default defineConfig(config, {
   testIgnore: ["**/live-imports.spec.ts", "**/import-parsing.spec.ts"],
   grepInvert: /@isolated/,
   globalSetup: "./e2e/support/deployment-setup.ts",
-  webServer: undefined,
+  projects: [{ name: "chromium", webServer: undefined }],
   // Parallel browser checks can exhaust the shared preview database connection limit.
   workers: 1,
   reporter: [["line"], ["html", { outputFolder: "playwright-deployment-report", open: "never" }]],

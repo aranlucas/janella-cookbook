@@ -26,8 +26,7 @@ interface VectorDimensions {
   readonly dimensions: number;
 }
 
-// Requires an isolated pgvector database. CI opts in after applying the schema.
-describe.skipIf(process.env.RUN_EMBEDDING_DB_TESTS !== "1")("versioned embedding database", () => {
+describe("versioned embedding database", () => {
   const cuisine = `embedding-test-${randomUUID()}`;
   const vector = Array.from({ length: 1024 }, () => 0.25);
   const legacy = Array.from({ length: 768 }, () => 0.25);
@@ -98,59 +97,56 @@ describe.skipIf(process.env.RUN_EMBEDDING_DB_TESTS !== "1")("versioned embedding
     expect((await semanticSearch("potato", { cuisine: [cuisine] }))._unsafeUnwrap().total).toBe(1);
   });
 
-  test.skipIf(process.env.RUN_EMBEDDING_CONCURRENCY_TESTS !== "1")(
-    "an old writer blocked by a concurrent edit cannot overwrite the newer embedding",
-    async () => {
-      await persistRecipeEmbedding(recipeId, vector, "tomato toast");
-      const editor = new Client({ connectionString: process.env.DATABASE_URL });
-      const observer = new Client({ connectionString: process.env.DATABASE_URL });
-      await editor.connect();
-      await observer.connect();
-      let oldWriter = Promise.resolve(0);
+  test("an old writer blocked by a concurrent edit cannot overwrite the newer embedding", async () => {
+    await persistRecipeEmbedding(recipeId, vector, "tomato toast");
+    const editor = new Client({ connectionString: process.env.DATABASE_URL });
+    const observer = new Client({ connectionString: process.env.DATABASE_URL });
+    await editor.connect();
+    await observer.connect();
+    let oldWriter = Promise.resolve(0);
 
-      try {
-        const { rows } = await editor.query<BackendPid>("SELECT pg_backend_pid() AS pid");
-        await editor.query("BEGIN");
-        await editor.query('UPDATE "Recipe" SET "searchText" = $1 WHERE id = $2', [
-          "new toast",
-          recipeId,
-        ]);
-        await editor.query(
-          'UPDATE "RecipeEmbedding" SET "searchText" = $1, embedding = $2::vector WHERE "recipeId" = $3 AND space = $4',
-          ["new toast", JSON.stringify(vector.map(() => 0.5)), recipeId, "bge-m3:v1"],
-        );
-        oldWriter = Promise.resolve(persistRecipeEmbedding(recipeId, vector, "tomato toast"));
+    try {
+      const { rows } = await editor.query<BackendPid>("SELECT pg_backend_pid() AS pid");
+      await editor.query("BEGIN");
+      await editor.query('UPDATE "Recipe" SET "searchText" = $1 WHERE id = $2', [
+        "new toast",
+        recipeId,
+      ]);
+      await editor.query(
+        'UPDATE "RecipeEmbedding" SET "searchText" = $1, embedding = $2::vector WHERE "recipeId" = $3 AND space = $4',
+        ["new toast", JSON.stringify(vector.map(() => 0.5)), recipeId, "bge-m3:v1"],
+      );
+      oldWriter = Promise.resolve(persistRecipeEmbedding(recipeId, vector, "tomato toast"));
 
-        // Observe the actual lock wait rather than assuming a fixed delay schedules the writer.
-        await vi.waitFor(
-          async () => {
-            const status = await observer.query<BlockedWriter>(
-              "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)) AND query LIKE '%RecipeEmbedding%' AND pid <> pg_backend_pid()) AS blocked",
-              [rows[0].pid],
-            );
+      // Observe the actual lock wait rather than assuming a fixed delay schedules the writer.
+      await vi.waitFor(
+        async () => {
+          const status = await observer.query<BlockedWriter>(
+            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)) AND query LIKE '%RecipeEmbedding%' AND pid <> pg_backend_pid()) AS blocked",
+            [rows[0].pid],
+          );
 
-            expect(status.rows[0].blocked).toBe(true);
-          },
-          { timeout: 5000, interval: 25 },
-        );
-        await editor.query("COMMIT");
-        expect(await oldWriter).toBe(0);
+          expect(status.rows[0].blocked).toBe(true);
+        },
+        { timeout: 5000, interval: 25 },
+      );
+      await editor.query("COMMIT");
+      expect(await oldWriter).toBe(0);
 
-        const stored = await observer.query<StoredEmbedding>(
-          'SELECT "searchText", embedding::text AS vector FROM "RecipeEmbedding" WHERE "recipeId" = $1 AND space = $2',
-          [recipeId, "bge-m3:v1"],
-        );
+      const stored = await observer.query<StoredEmbedding>(
+        'SELECT "searchText", embedding::text AS vector FROM "RecipeEmbedding" WHERE "recipeId" = $1 AND space = $2',
+        [recipeId, "bge-m3:v1"],
+      );
 
-        expect(stored.rows[0].searchText).toBe("new toast");
-        expect(JSON.parse(stored.rows[0].vector)).toEqual(vector.map(() => 0.5));
-      } finally {
-        await editor.query("ROLLBACK");
-        await Promise.allSettled([oldWriter]);
-        await editor.end();
-        await observer.end();
-      }
-    },
-  );
+      expect(stored.rows[0].searchText).toBe("new toast");
+      expect(JSON.parse(stored.rows[0].vector)).toEqual(vector.map(() => 0.5));
+    } finally {
+      await editor.query("ROLLBACK");
+      await Promise.allSettled([oldWriter]);
+      await editor.end();
+      await observer.end();
+    }
+  });
 
   test("keyword pages keep their full count without contacting a provider before indexing", async () => {
     // Three matches put the last recipe beyond the two candidates used for ranking.
@@ -167,6 +163,55 @@ describe.skipIf(process.env.RUN_EMBEDDING_DB_TESTS !== "1")("versioned embedding
     expect(result.total).toBe(3);
     expect(result.results.map(({ recipe }) => recipe.title)).toEqual(["Tomato soup 1"]);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test("merged vector and keyword pages reach every match once and report the full count", async () => {
+    // Three recipes match only by meaning, three only by keyword, and "Tomato toast" matches last
+    // both ways. Being in both lists ranks it first, although it is beyond either list's first page.
+    const similar = (zeros: number) => vector.map((value, index) => (index < zeros ? 0 : value));
+    const unrelated = vector.map((value, index) => (index % 2 ? value : -value));
+
+    await prisma.recipe.update({
+      where: { id: recipeId },
+      data: { updatedAt: new Date(Date.UTC(2020, 0, 1)) },
+    });
+    await persistRecipeEmbedding(recipeId, similar(400), "tomato toast");
+
+    const others = await Promise.all(
+      [1, 2, 3].flatMap((rank) =>
+        [
+          { searchText: `stew ${rank}`, embedding: similar(rank * 100) },
+          { searchText: `tomato soup ${rank}`, embedding: unrelated },
+        ].map(async ({ searchText, embedding }) => {
+          const { id } = await prisma.recipe.create({
+            data: {
+              title: searchText,
+              slug: randomUUID(),
+              cuisine,
+              sourceType: "MANUAL",
+              searchText,
+            },
+          });
+
+          await persistRecipeEmbedding(id, embedding, searchText);
+
+          return id;
+        }),
+      ),
+    );
+
+    const pages = await Promise.all(
+      [0, 1, 2, 3, 4, 5, 6, 7].map(async (offset) =>
+        (await hybridSearch("tomato", { cuisine: [cuisine] }, 1, offset))._unsafeUnwrap(),
+      ),
+    );
+
+    const ids = pages.flatMap(({ results }) => results.map(({ recipe }) => recipe.id));
+
+    expect(pages.map(({ total }) => total)).toEqual(pages.map(() => 7));
+    expect(pages.at(-1)?.results).toEqual([]);
+    expect(ids[0]).toBe(recipeId);
+    expect(ids.toSorted()).toEqual([recipeId, ...others].toSorted());
   });
 
   test("hybrid search skips stale vectors and uses a matching index as soon as it is ready", async () => {

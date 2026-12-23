@@ -28,6 +28,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm test:e2e",
     "embeddings:reindex": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --import jiti/register scripts/reindex-embeddings.ts"
   },
   "dependencies": {
@@ -79,6 +80,7 @@
     "@aranlucas/oxforge": "^0.3.4",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
+    "@testcontainers/postgresql": "^12.2.3",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.12",

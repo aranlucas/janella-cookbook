@@ -97,8 +97,8 @@ test("intake remains usable on a narrow screen @isolated", async ({ page }) => {
     Promise.resolve(),
   );
   await page.getByRole("button", { name: /Photo Recipe/ }).click();
-  await page.screenshot({ path: "docs/design/assets/intake-mobile.png", fullPage: true });
+  await page.screenshot({ path: test.info().outputPath("intake-mobile.png"), fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole("button", { name: /Link Website/ }).click();
-  await page.screenshot({ path: "docs/design/assets/intake-desktop.png", fullPage: true });
+  await page.screenshot({ path: test.info().outputPath("intake-desktop.png"), fullPage: true });
 });

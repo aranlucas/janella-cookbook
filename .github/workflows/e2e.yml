@@ -25,25 +25,6 @@ jobs:
     if: ${{ (github.event_name != 'deployment_status' && !inputs.deployment_url) && github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    services:
-      postgres:
-        image: pgvector/pgvector:0.8.7-pg18
-        env:
-          POSTGRES_DB: janella_e2e
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d janella_e2e"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/janella_e2e?schema=public
-      # A throwaway signing secret for the isolated app; production builds refuse to start without one.
-      BETTER_AUTH_SECRET: isolated-e2e-signing-secret-not-used-anywhere-else
-
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -53,17 +34,12 @@ jobs:
           save-cache: false
           require-lockfile: true
 
-      - name: Initialize isolated test database
-        run: pnpm run db:push
-
       - name: Install Chromium headless shell
         run: pnpm exec playwright install chromium --only-shell
 
-      - name: Build app
-        run: pnpm run build
-
+      # Playwright starts the database, then builds and serves the app (playwright.config.ts).
       - name: Run Playwright tests
-        run: pnpm exec playwright test
+        run: pnpm test:e2e
 
       - name: Upload test results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { DEPLOYED } from "./support/member";
 
 test.describe("Categories page", () => {
   test("renders the categories page with heading", async ({ page }) => {
@@ -29,11 +30,8 @@ test.describe("Categories page", () => {
     await expect(firstCategory.or(page.getByText(/No categories/i))).toBeVisible();
     const hasCategories = (await firstCategory.count()) > 0;
 
-    if (!hasCategories) {
-      test.skip();
-
-      return;
-    }
+    // The isolated suite always has a recipe, so only a deployment may skip.
+    test.skip(DEPLOYED && !hasCategories, "The deployed database has no categories.");
 
     const href = await firstCategory.getAttribute("href");
 
@@ -65,11 +63,8 @@ test.describe("Categories page", () => {
     await expect(categoryCards.first().or(page.getByText(/No categories/i))).toBeVisible();
     const hasCategories = (await categoryCards.count()) > 0;
 
-    if (!hasCategories) {
-      test.skip();
-
-      return;
-    }
+    // The isolated suite always has a recipe, so only a deployment may skip.
+    test.skip(DEPLOYED && !hasCategories, "The deployed database has no categories.");
 
     const firstCard = categoryCards.first();
     await expect(firstCard.getByText(/\d+ recipes?/)).toBeVisible();

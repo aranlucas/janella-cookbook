@@ -62,15 +62,6 @@ Keep the additive table and both families' rows. Returning to the previous appli
 
 ## Development verification
 
-```sh
-pnpm db:migrate:deploy
-RUN_EMBEDDING_DB_TESTS=1 RUN_EMBEDDING_CONCURRENCY_TESTS=1 pnpm test
-pnpm lint
-pnpm format:check
-pnpm typecheck
-pnpm build
-```
-
-Only use an isolated development database for these tests. Inference is mocked. SQL tests exercise mixed dimensions, ignored legacy vectors, stale writes, fallback and resumable backfill; they are enabled in CI. The overlapping-transaction test needs a real PostgreSQL server and `RUN_EMBEDDING_CONCURRENCY_TESTS=1`; PGlite cannot establish that concurrency behavior. Normal unit tests also cover wrong-model responses, incorrect dimensions, zero vectors and provider errors.
+Run [`pnpm check`](../README.md#checks). `pnpm test --project database` runs only the database suites, against a throwaway database. Inference is mocked. SQL tests exercise mixed dimensions, ignored legacy vectors, stale writes, fallback and resumable backfill. The overlapping-transaction test needs a real PostgreSQL server; PGlite cannot establish that concurrency behavior. Normal unit tests also cover wrong-model responses, incorrect dimensions, zero vectors and provider errors.
 
 The reindex entrypoint uses the maintained `jiti` loader (already present transitively, now declared directly) to reuse typed application modules with extensionless imports. Node's native type stripping alone cannot resolve those imports. No custom TypeScript loader or duplicate provider implementation is introduced.

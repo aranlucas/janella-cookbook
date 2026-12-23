@@ -74,16 +74,10 @@ export interface RecipeList<T> {
   readonly hasMore: boolean;
 }
 
-// Retry each read independently. A failed count must not replay a page or a search model call.
-export async function readRecipePage<T>(
-  where: Prisma.RecipeWhereInput,
-  readPage: () => Promise<T>,
-) {
+/** Retry a recipe read while the database wakes up, and report a lasting failure as a list error. */
+export async function readRecipes<T>(read: () => Promise<T>): Promise<T> {
   try {
-    return await Promise.all([
-      withDatabaseRetry(readPage),
-      withDatabaseRetry(() => prisma.recipe.count({ where })),
-    ]);
+    return await withDatabaseRetry(read);
   } catch (error) {
     if (isTransientDatabaseError(thrownValueSchema.parse(error))) {
       throw new DatabaseUnavailableError();
@@ -91,6 +85,11 @@ export async function readRecipePage<T>(
 
     throw new DatabaseError("recipe list", "Could not load recipes");
   }
+}
+
+// Retry each read independently. A failed count must not replay a page or a search model call.
+export function readRecipePage<T>(where: Prisma.RecipeWhereInput, readPage: () => Promise<T>) {
+  return Promise.all([readRecipes(readPage), readRecipes(() => prisma.recipe.count({ where }))]);
 }
 
 // The app and MCP use identical filters and pagination, with different projections.

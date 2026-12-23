@@ -4,7 +4,6 @@
 
 - **Ask about my recipes:** the AI assistant can search and open saved recipes, not just give generic cooking advice.
 - **What can I make?** Enter what's in the fridge and see saved recipes ranked by fewest missing ingredients, in the app and through MCP `list_recipes`.
-- **Scale a recipe:** change the servings on a recipe page and every quantity adjusts.
 
 ## Next
 
@@ -24,6 +23,5 @@
 
 - `/api/search` accepts `filters.tags` but ignores them.
 - Cuisine filters still compare names case-sensitively.
-- When hybrid ranking combines matching vectors and keywords, `?q=` on the home page can truncate later pages.
 - `/search` shows only the first 20 results and has no next page.
 - `/api/chat` builds its OAuth redirect URL from the request `Host` header and accepts an unlimited number of messages.

@@ -15,17 +15,29 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-test("an offline first page uses the keyword rows already read for ranking", async () => {
+// Pages like the database does, so a test does not depend on which query asks for the rows.
+function storeRecipes(ids: readonly string[]) {
+  const stored = ids.map((id) => makeRecipe({ id }));
+
+  return vi.spyOn(prisma.recipe, "findMany").mockImplementation((query) => {
+    const skip = query?.skip ?? 0;
+    const rows = stored.slice(skip, skip + (query?.take ?? stored.length));
+
+    const response = Object.defineProperty(Promise.resolve(rows), Symbol.toStringTag, {
+      value: "PrismaPromise",
+    });
+
+    // SAFETY: The fixture promise carries Prisma's required tag and resolves to recipe rows.
+    return response as Prisma.PrismaPromise<typeof rows>;
+  });
+}
+
+test("an offline first page reads its keyword rows once", async () => {
   vi.spyOn(embeddings, "generateEmbedding").mockImplementation(() =>
     errAsync(new ExternalApiError("fixture", "offline")),
   );
-  const first = makeRecipe({ id: "first" });
 
-  const list = vi
-    .spyOn(prisma.recipe, "findMany")
-    .mockResolvedValueOnce([first, makeRecipe({ id: "second" })])
-    .mockResolvedValue([first]);
-
+  const list = storeRecipes(["first", "second", "third", "fourth", "fifth"]);
   const count = vi.spyOn(prisma.recipe, "count").mockResolvedValue(5);
 
   const page = await hybridSearch("Soup", {}, 1, 0);
@@ -71,15 +83,12 @@ test("provider failure returns the requested keyword page and the total match co
   expect(result.value.total).toBe(7);
 });
 
-test("offline search fetches a page beyond the prefetched candidates", async () => {
+test("offline search returns a deep page", async () => {
   vi.spyOn(embeddings, "generateEmbedding").mockImplementation(() =>
     errAsync(new ExternalApiError("fixture", "offline")),
   );
 
-  const list = vi
-    .spyOn(prisma.recipe, "findMany")
-    .mockResolvedValueOnce(["one", "two", "three", "four"].map((id) => makeRecipe({ id })))
-    .mockResolvedValue([makeRecipe({ id: "five" }), makeRecipe({ id: "six" })]);
+  const list = storeRecipes(["one", "two", "three", "four", "five", "six", "seven"]);
 
   vi.spyOn(prisma.recipe, "count").mockResolvedValue(7);
 

@@ -1,7 +1,11 @@
 allowBuilds:
   "@prisma/engines": true
+  # Testcontainers works without these optional native builds.
+  cpu-features: false
   prisma: true
+  protobufjs: false
   sharp: true
+  ssh2: false
   unrs-resolver: true
 minimumReleaseAge: 1440
 overrides:
