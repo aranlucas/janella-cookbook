@@ -9,7 +9,8 @@ export default defineConfig(config, {
   grepInvert: /@isolated/,
   globalSetup: "./e2e/support/deployment-setup.ts",
   webServer: undefined,
-  workers: 4,
+  // Parallel browser checks can exhaust the shared preview database connection limit.
+  workers: 1,
   reporter: [["line"], ["html", { outputFolder: "playwright-deployment-report", open: "never" }]],
   use: {
     baseURL: deploymentURL(process.env.PLAYWRIGHT_BASE_URL),
