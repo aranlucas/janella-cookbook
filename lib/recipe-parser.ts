@@ -101,7 +101,7 @@ async function generateRecipe(
     console.error("Recipe model failed:", source.label, category);
 
     throw new ExternalApiError(
-      "FreeLLMAPI",
+      "ZeroRouter",
       "Could not read this recipe. Try again or enter it manually.",
     );
   }

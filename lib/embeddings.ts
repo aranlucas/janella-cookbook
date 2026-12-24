@@ -5,27 +5,33 @@ import { ExternalApiError } from "./errors";
 import { embeddingModel } from "./ai";
 import { env } from "./env";
 
-export const embeddingDimensions = env.FREELLM_EMBEDDING_MODEL === "bge-m3" ? 1024 : 768;
+export const embeddingDimensions = env.ZEROROUTER_EMBEDDING_MODEL === "bge-m3" ? 1024 : 768;
 
 // Bump the version if input preprocessing or provider pooling changes.
-export const embeddingSpace = `${env.FREELLM_EMBEDDING_MODEL}:v1`;
+export const embeddingSpace = `${env.ZEROROUTER_EMBEDDING_MODEL}:v1`;
 
 const embeddingSchema = z
   .array(z.number().finite())
   .length(embeddingDimensions)
   .refine((vector) => vector.some((value) => value !== 0));
 
-const responseModelSchema = z.object({ model: z.literal(env.FREELLM_EMBEDDING_MODEL) });
+// ZeroRouter reports the serving provider's ID for the family, such as "@cf/baai/bge-m3" or
+// "BAAI/bge-m3". Only the last segment names the model.
+const responseModelSchema = z.object({
+  model: z
+    .string()
+    .refine((id) => id.split("/").at(-1)?.toLowerCase() === env.ZEROROUTER_EMBEDDING_MODEL),
+});
 
 /**
- * Generate a vector in the configured model space through the Railway router.
+ * Generate a vector in the configured model space through ZeroRouter.
  * Pin the model family so provider routing cannot change the vector space.
  *
  * Returns Result instead of throwing.
  */
 export function generateEmbedding(text: string): ResultAsync<number[], ExternalApiError> {
   if (!text || text.trim().length === 0) {
-    return errAsync(new ExternalApiError("FreeLLMAPI", "Cannot generate embedding for empty text"));
+    return errAsync(new ExternalApiError("ZeroRouter", "Cannot generate embedding for empty text"));
   }
 
   return ResultAsync.fromPromise(
@@ -36,18 +42,18 @@ export function generateEmbedding(text: string): ResultAsync<number[], ExternalA
       abortSignal: AbortSignal.timeout(5000),
     }),
     // Provider errors can include the full recipe search text or a private search query.
-    () => new ExternalApiError("FreeLLMAPI", "Could not generate the embedding."),
+    () => new ExternalApiError("ZeroRouter", "Could not generate the embedding."),
   ).andThen((result) => {
-    // The router returns the resolved family, including after same-family provider fallback.
+    // The router stays within the requested family, including after provider fallback.
     // Dimensions alone cannot detect a wrong model that happens to have the same width.
     if (!responseModelSchema.safeParse(result.response?.body).success) {
-      return err(new ExternalApiError("FreeLLMAPI", "Unexpected embedding model in response"));
+      return err(new ExternalApiError("ZeroRouter", "Unexpected embedding model in response"));
     }
 
     const parsed = embeddingSchema.safeParse(result.embedding);
 
     if (!parsed.success) {
-      return err(new ExternalApiError("FreeLLMAPI", "Invalid embedding dimensions or values"));
+      return err(new ExternalApiError("ZeroRouter", "Invalid embedding dimensions or values"));
     }
 
     return ok(parsed.data);

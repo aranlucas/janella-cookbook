@@ -4,19 +4,17 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 
-describe("Railway FreeLLMAPI integration", () => {
+describe("ZeroRouter integration", () => {
   beforeEach(() => {
     vi.resetModules();
-    vi.stubEnv("FREELLM_API_KEY", "test-cookbook-key");
+    vi.stubEnv("ZEROROUTER_API_KEY", "test-cookbook-key");
     // oxlint-disable-next-line unicorn/no-useless-undefined -- Vitest requires a value to unset an env var.
-    vi.stubEnv("FREELLM_BASE_URL", undefined);
-    // oxlint-disable-next-line unicorn/no-useless-undefined -- Vitest requires a value to unset an env var.
-    vi.stubEnv("FREELLM_MODEL", undefined);
-    // oxlint-disable-next-line unicorn/no-useless-undefined -- Vitest requires a value to unset an env var.
-    vi.stubEnv("FREELLM_RECIPE_MODEL", undefined);
-    // Old deployment settings must never select the previous provider.
-    vi.stubEnv("OPENROUTER_API_KEY", "old-provider-key");
-    vi.stubEnv("OPENROUTER_MODEL", "openrouter/free");
+    vi.stubEnv("ZEROROUTER_BASE_URL", undefined);
+    // Old deployment settings must never select the previous router or its models.
+    vi.stubEnv("FREELLM_API_KEY", "old-router-key");
+    vi.stubEnv("FREELLM_BASE_URL", "https://old-router.example/v1");
+    vi.stubEnv("FREELLM_MODEL", "old-model");
+    vi.stubEnv("FREELLM_RECIPE_MODEL", "old-model");
   });
 
   afterEach(() => {
@@ -24,7 +22,7 @@ describe("Railway FreeLLMAPI integration", () => {
     vi.unstubAllGlobals();
   });
 
-  test("sends chat to Railway with the dedicated key and auto routing", async () => {
+  test("sends chat to ZeroRouter with the dedicated key and auto routing", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
       Response.json({
         id: "test-chat",
@@ -43,18 +41,15 @@ describe("Railway FreeLLMAPI integration", () => {
 
     expect(result.text).toBe("Hello");
     const [url, request] = fetchMock.mock.calls[0];
-    expect(url).toBe("https://freellmapi-production-1175.up.railway.app/v1/chat/completions");
+    expect(url).toBe("https://zerorouter.fly.dev/v1/chat/completions");
     expect(new Headers(request?.headers).get("authorization")).toBe("Bearer test-cookbook-key");
+    expect(new Headers(request?.headers).get("x-zerorouter-omit-trace")).toBe("1");
 
     expect(JSON.parse(z.string().parse(request?.body))).toMatchObject({ model: "auto" });
   });
 
-  test.each([
-    ["auto", "auto:fast"],
-    ["auto:recipes", "auto:recipes"],
-  ])("routes structured recipe output from %s to %s", async (configuredModel, expectedModel) => {
-    vi.stubEnv("FREELLM_BASE_URL", "https://router.example/v1");
-    vi.stubEnv("FREELLM_RECIPE_MODEL", configuredModel);
+  test("sends structured recipe output to the configured router with fast routing", async () => {
+    vi.stubEnv("ZEROROUTER_BASE_URL", "https://router.example/v1");
 
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
       Response.json({
@@ -87,7 +82,7 @@ describe("Railway FreeLLMAPI integration", () => {
     expect(url).toBe("https://router.example/v1/chat/completions");
 
     expect(JSON.parse(z.string().parse(request?.body))).toMatchObject({
-      model: expectedModel,
+      model: "auto:fast",
       response_format: { type: "json_schema" },
     });
   });

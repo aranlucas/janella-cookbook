@@ -1,16 +1,19 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { env } from "./env";
 
-// Use the Railway router's Chat Completions endpoint for chat and structured output.
-const freellm = createOpenAICompatible({
-  name: "freellmapi",
-  apiKey: env.FREELLM_API_KEY,
-  baseURL: env.FREELLM_BASE_URL,
+// Use ZeroRouter's Chat Completions endpoint for chat and structured output.
+const zerorouter = createOpenAICompatible({
+  name: "zerorouter",
+  apiKey: env.ZEROROUTER_API_KEY,
+  baseURL: env.ZEROROUTER_BASE_URL,
+  // ZeroRouter stores whole requests by default, including photos and pasted recipes.
+  headers: { "x-zerorouter-omit-trace": "1" },
   supportsStructuredOutputs: true,
 });
 
-export const chatModel = freellm.chatModel(env.FREELLM_MODEL);
+export const chatModel = zerorouter.chatModel("auto");
 
-export const model = freellm.chatModel(env.FREELLM_RECIPE_MODEL);
+// Recipe extraction prioritizes speed.
+export const model = zerorouter.chatModel("auto:fast");
 
-export const embeddingModel = freellm.embeddingModel(env.FREELLM_EMBEDDING_MODEL);
+export const embeddingModel = zerorouter.embeddingModel(env.ZEROROUTER_EMBEDDING_MODEL);

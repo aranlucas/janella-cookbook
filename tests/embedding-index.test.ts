@@ -33,7 +33,7 @@ describe("embedding backfill", () => {
       { id: "one", searchText: "first recipe" },
       { id: "two", searchText: "second recipe" },
     ]);
-    mocks.generate.mockReturnValue(errAsync(new ExternalApiError("FreeLLMAPI", "unavailable")));
+    mocks.generate.mockReturnValue(errAsync(new ExternalApiError("ZeroRouter", "unavailable")));
     await expect(reindexRecipeEmbeddings(10, true)).rejects.toThrow("unavailable");
     expect(mocks.generate).toHaveBeenCalledTimes(1);
     expect(mocks.persist).not.toHaveBeenCalled();
