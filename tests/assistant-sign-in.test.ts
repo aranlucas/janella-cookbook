@@ -10,8 +10,14 @@ import * as session from "@/lib/session";
 // oxlint-disable-next-line anti-slop/no-module-mocking
 vi.mock("next/headers", () => ({
   headers: () => Promise.resolve(new Headers({ host: "cookbook.example.test" })),
-  cookies: () => Promise.resolve(new Map()),
+  cookies: () => Promise.resolve(cookieJar),
 }));
+
+interface StoredCookie {
+  value: string;
+}
+
+const cookieJar = vi.hoisted(() => new Map<string, StoredCookie>());
 
 const MCP_ORIGIN = "https://ai-meal-planner-mcp.aranlucas.workers.dev";
 const ISSUER = "https://auth.example.test";
@@ -49,19 +55,69 @@ beforeEach(() => {
     name: "Member",
     role: "member",
   });
-  vi.spyOn(mcp, "mcpFetch").mockImplementation((input) => {
-    const body = discovery.get(input instanceof Request ? input.url : input.toString());
+  vi.spyOn(mcp, "mcpFetch").mockImplementation((input, init) => {
+    const request = new Request(input, init);
+
+    if (request.url === `${MCP_ORIGIN}/mcp`) {
+      return groceryServer(request);
+    }
+
+    const body = discovery.get(request.url);
 
     return Promise.resolve(new Response(body, { status: body ? 200 : 404 }));
   });
 });
 
 afterEach(() => {
+  cookieJar.clear();
   vi.restoreAllMocks();
 });
 
-test("the assistant asks for grocery sign-in when the authorization server is on another origin", async () => {
-  const response = await chat(
+const rpcSchema = z.object({ id: z.number().optional(), method: z.string() });
+
+const results = new Map<string, unknown>([
+  [
+    "initialize",
+    {
+      protocolVersion: "2025-11-25",
+      capabilities: { tools: {}, resources: {} },
+      serverInfo: { name: "grocery", version: "1" },
+    },
+  ],
+  ["tools/list", { tools: [] }],
+  ["resources/list", { resources: [] }],
+]);
+
+async function groceryServer(request: Request): Promise<Response> {
+  if (request.headers.get("authorization") !== "Bearer granted") {
+    return new Response(null, { status: 401 });
+  }
+
+  if (request.method !== "POST") {
+    return new Response(null, { status: 405 });
+  }
+
+  const { id, method } = rpcSchema.parse(await request.json());
+
+  if (id === undefined) {
+    return new Response(null, { status: 202 });
+  }
+
+  return Response.json(
+    results.has(method)
+      ? { jsonrpc: "2.0", id, result: results.get(method) }
+      : { jsonrpc: "2.0", id, error: { code: -32601, message: "Method not found" } },
+  );
+}
+
+function storeToken(accessToken: string) {
+  cookieJar.set("mcp_tokens", {
+    value: JSON.stringify({ access_token: accessToken, token_type: "Bearer", expires_in: 900 }),
+  });
+}
+
+function ask() {
+  return chat(
     new Request("https://cookbook.example.test/api/chat", {
       method: "POST",
       body: JSON.stringify({
@@ -69,10 +125,29 @@ test("the assistant asks for grocery sign-in when the authorization server is on
       }),
     }),
   );
+}
+
+test("the assistant asks for grocery sign-in when the authorization server is on another origin", async () => {
+  const response = await ask();
 
   expect(response.status).toBe(401);
 
   const { error, authorizationUrl } = signInSchema.parse(await response.json());
   expect(error).toBe("auth_required");
   expect(new URL(authorizationUrl).origin).toBe(ISSUER);
+});
+
+test("the assistant answers with a granted token instead of asking for sign-in again", async () => {
+  storeToken("granted");
+
+  expect((await ask()).status).toBe(200);
+});
+
+test("the assistant asks for sign-in again when the grocery server rejects the stored token", async () => {
+  storeToken("revoked");
+
+  const response = await ask();
+
+  expect(response.status).toBe(401);
+  expect(signInSchema.parse(await response.json()).error).toBe("auth_required");
 });

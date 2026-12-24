@@ -1,5 +1,5 @@
 import { ToolLoopAgent, createAgentUIStreamResponse } from "ai";
-import { auth, createMCPClient } from "@ai-sdk/mcp";
+import { createMCPClient } from "@ai-sdk/mcp";
 import { ResultAsync } from "neverthrow";
 import { mcpFetch } from "@/lib/mcp-fetch";
 import { MCPOAuthProvider, AuthRequiredError } from "@/lib/mcp-oauth";
@@ -45,28 +45,8 @@ export async function POST(request: Request) {
   const baseUrl = await getBaseUrl();
   const authProvider = new MCPOAuthProvider(baseUrl);
 
-  // Auth is handled separately — AuthRequiredError needs its own 401 response
-  const authResult = await ResultAsync.fromPromise(
-    auth(authProvider, { serverUrl: new URL(MCP_SERVER_URL), fetchFn: mcpFetch }),
-    (error) => error,
-  );
-
-  if (authResult.isErr()) {
-    const error = authResult.error;
-
-    if (error instanceof AuthRequiredError) {
-      return Response.json(
-        {
-          error: "auth_required",
-          authorizationUrl: error.authorizationUrl,
-        },
-        { status: 401 },
-      );
-    }
-
-    return apiError(toAppError(thrownValueSchema.parse(error)));
-  }
-
+  // The client sends the stored token and starts sign-in only when the server rejects it. Calling
+  // `auth()` up front would start a new sign-in every time, because the token has no refresh token.
   const mcpResult = await ResultAsync.fromPromise(
     (async () => {
       const mcpClient = await createMCPClient({
@@ -93,11 +73,23 @@ export async function POST(request: Request) {
 
       return { tools, resourceContents };
     })(),
-    (error) => toAppError(thrownValueSchema.parse(error)),
+    (error) => error,
   );
 
   if (mcpResult.isErr()) {
-    return apiError(mcpResult.error);
+    const error = mcpResult.error;
+
+    if (error instanceof AuthRequiredError) {
+      return Response.json(
+        {
+          error: "auth_required",
+          authorizationUrl: error.authorizationUrl,
+        },
+        { status: 401 },
+      );
+    }
+
+    return apiError(toAppError(thrownValueSchema.parse(error)));
   }
 
   const { tools, resourceContents } = mcpResult.value;
