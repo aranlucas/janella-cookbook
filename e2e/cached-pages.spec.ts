@@ -66,17 +66,25 @@ test("cached pages hold nothing about the member who loaded them first @isolated
   await otherPage.getByRole("button", { name: "Favorite", exact: true }).click();
   await expect(otherPage.getByRole("button", { name: "Favorited", exact: true })).toBeVisible();
   await refreshCachedPages(otherPage, path, 2);
-  const otherCopies = [await readPage(other.request, path), await readPage(other.request, "/")];
 
-  for (const copy of otherCopies) {
+  // Renaming a cook in another test refreshes every recipe page, which can land between these requests
+  // and drop the stored copy. Then the member loads it again. Every copy seen is checked below.
+  const copies: string[] = [];
+  await expect(async () => {
+    copies.push(await readPage(other.request, path), await readPage(other.request, "/"));
+    // A visitor is served that stored copy.
+    const stored = await visitor.request.get(path);
+    copies.push(await stored.text());
+    expect(stored.headers()["x-nextjs-cache"]).toBe("HIT");
+  }).toPass({ timeout: 20_000 });
+
+  for (const copy of copies) {
     for (const secret of [...Object.values(otherSession.user), otherSession.session.token]) {
       expect(copy).not.toContain(secret);
     }
   }
 
-  // A visitor is served that stored copy, and members still get their own controls.
-  const stored = await visitor.request.get(path);
-  expect(stored.headers()["x-nextjs-cache"]).toBe("HIT");
+  // Members still get their own controls.
   await authorPage.goto(path);
   await expect(authorPage.getByRole("button", { name: "Edit recipe" })).toBeVisible();
   await expect(authorPage.getByRole("button", { name: "Favorited", exact: true })).toBeVisible();
