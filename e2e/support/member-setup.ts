@@ -25,7 +25,7 @@ export default async function setup(config: FullConfig) {
   return database.stop;
 }
 
-async function createFixtures(connectionString: string, baseURL: string | undefined) {
+export async function createFixtures(connectionString: string, baseURL: string | undefined) {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 
   try {
