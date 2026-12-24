@@ -15,8 +15,10 @@ const GLYPHS = new Map([
 ]);
 
 const WRITTEN = ["1/8", "1/6", "1/4", "1/3", "3/8", "1/2", "5/8", "2/3", "3/4", "5/6", "7/8"];
-const GLYPH = `[${[...GLYPHS.keys()].join("")}]`;
-const AMOUNT = String.raw`(?:\d+\s+\d+[/⁄]\d+|\d+[/⁄]\d+|\d+(?:[.,]\d+)*(?:\s*${GLYPH})?|${GLYPH})`;
+export const GLYPH = `[${[...GLYPHS.keys()].join("")}]`;
+
+/** One written amount: "2", "1 1/2", "½", "1½", "1.5". */
+export const AMOUNT = String.raw`(?:\d+\s+\d+[/⁄]\d+|\d+[/⁄]\d+|\d+(?:[.,]\d+)*(?:\s*${GLYPH})?|${GLYPH})`;
 const RANGE = String.raw`(${AMOUNT})(?:(\s*(?:-|–|—|\bto\b)\s*)(${AMOUNT}))?`;
 
 /** Other numbers ("1 cup + 2 tbsp") or a size ("2-inch") mean the first number is not the amount. */
@@ -26,7 +28,7 @@ const FIRST_AMOUNT = new RegExp(RANGE, "i");
 /** Close enough to a kitchen fraction to write it as one. */
 const TOLERANCE = 0.01;
 
-function readAmount(text: string): number {
+export function readAmount(text: string): number {
   // "1,000" groups thousands; "1,5" is a decimal comma.
   const plain = text.replaceAll(/,(?=\d{3}(?!\d))/g, "").replace(",", ".");
   const glyph = GLYPHS.get(plain.slice(-1));

@@ -12,6 +12,7 @@ An open recipe library: anyone can read and cook from it, and invited cooks can 
 - **Accounts by invitation.** Reading needs no account. Signing in with shared Auth lets a cook share recipes, keep their own favorites and use the assistant. Each recipe is edited only by the cook who shared it. See [accounts and access](docs/accounts.md).
 - **Share recipes** by hand or import a website, YouTube video, pasted text or recipe-card photo. Imports open as an editable draft first.
 - **Recipe pages** hold ingredients that scale to the servings you choose, steps, times, notes, rating, who shared it, a “made this” count and estimated nutrition.
+- **Cook mode** shows a recipe one step at a time in large type, with the ingredients each step uses at your servings. It keeps the screen awake, starts timers from the times in a step, and rings on whichever page you are on. The step, servings and timers stay on the device for 12 hours (`localStorage`), so a reload or Back loses nothing. No account needed.
 - **Cook pages** (`/cooks/<id>`) list everything one member has shared.
 - **Browse and search** by course or cuisine, or keyword plus semantic search.
 - **Shopping list** filled from recipe pages. It lives in the browser tab (`sessionStorage`) and is gone when the tab closes.

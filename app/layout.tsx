@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import localFont from "next/font/local";
+import { TimerDock } from "@/components/cook-mode/timer-dock";
 import { Toaster } from "@/components/ui/sonner";
 import { SessionProvider } from "@/components/providers/session-provider";
 import { MemberProvider } from "@/components/providers/member-provider";
@@ -44,6 +46,10 @@ export default function RootLayout({ children }: RootLayoutProps) {
         <MemberProvider>
           <SessionProvider>{children}</SessionProvider>
         </MemberProvider>
+        {/* Reads the address, which prerendered pages do not have yet. */}
+        <Suspense>
+          <TimerDock />
+        </Suspense>
         <Toaster />
       </body>
     </html>
