@@ -1,4 +1,5 @@
 import { RecipeListError } from "@/components/recipe/recipe-list-error";
+import { unstable_cache } from "next/cache";
 import { Suspense } from "react";
 import { Search } from "lucide-react";
 import Link from "next/link";
@@ -21,7 +22,15 @@ import type { Metadata } from "next";
 import { createPageMetadata } from "@/lib/metadata";
 import { cn } from "@/lib/utils";
 
-export const revalidate = 86400;
+// This page reads its address, so it renders on every request. Caching the default list keeps those
+// renders off the database. It is the same for everyone, and revalidatePath("/") refreshes it.
+// A failed read throws, and errors are never stored.
+// The list outlives a deployment, so change the key when the fields on a card change.
+const loadDefaultRecipes = unstable_cache(
+  () => browseRecipes({ page: 1, sort: "recent" }),
+  ["default-recipes"],
+  { revalidate: 86400 },
+);
 
 interface RecipesPageProps {
   readonly searchParams: Promise<{
@@ -79,7 +88,11 @@ export async function generateMetadata({ searchParams }: RecipesPageProps): Prom
 }
 
 async function RecipeList({ query, category, page, sort }: RecipeListProps) {
-  const result = await loadRecipeList(browseRecipes({ query, category, page, sort }));
+  const isDefault = !query && !category && page === 1 && sort === "recent";
+
+  const result = await loadRecipeList(
+    isDefault ? loadDefaultRecipes() : browseRecipes({ query, category, page, sort }),
+  );
 
   if (!result) {
     return <RecipeListError />;

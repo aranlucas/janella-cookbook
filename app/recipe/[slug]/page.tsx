@@ -15,16 +15,17 @@ import { BreadcrumbNav } from "@/components/layout/breadcrumb-nav";
 import { AppLayout } from "@/components/layout/app-layout";
 import { MemberAvatar } from "@/components/member/member-avatar";
 import { createPageMetadata } from "@/lib/metadata";
-import { canManageRecipe } from "@/lib/permissions";
-import { prisma } from "@/lib/prisma";
-import { getViewer } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import type { Metadata } from "next";
 
-// Recipe edits must be visible immediately after saving.
-export const dynamic = "force-dynamic";
+// One cached page serves everyone, so nothing here may read the session: account state comes from
+// useMember() in the browser. Every write in lib/recipe-service.ts refreshes the pages it changes.
+export const revalidate = 86400;
 
-export const dynamicParams = true;
+// Cache each recipe on its first visit. Builds run without a database.
+export function generateStaticParams() {
+  return [];
+}
 
 interface PageProps {
   readonly params: Promise<{ readonly slug: string }>;
@@ -53,21 +54,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 const sharedOn = new Intl.DateTimeFormat("en", { dateStyle: "long", timeZone: "UTC" });
 
-async function isFavoritedBy(userId: string, recipeId: string): Promise<boolean> {
-  try {
-    const favorite = await prisma.favorite.findUnique({
-      where: { userId_recipeId: { userId, recipeId } },
-      select: { recipeId: true },
-    });
-
-    return favorite !== null;
-  } catch (error) {
-    console.error("Error reading favorite:", error);
-
-    return false;
-  }
-}
-
 function getHostname(url: string | null): string | null {
   if (!url) {
     return null;
@@ -89,8 +75,6 @@ export default async function RecipePage({ params }: PageProps) {
   }
 
   const sourceHost = getHostname(recipe.sourceUrl);
-  const viewer = await getViewer();
-  const isFavorite = viewer ? await isFavoritedBy(viewer.id, recipe.id) : false;
 
   return (
     <AppLayout customContent>
@@ -105,10 +89,10 @@ export default async function RecipePage({ params }: PageProps) {
           ]}
           className="min-w-0 [&_[data-slot=breadcrumb-list]]:text-sm"
         />
-        <RecipeManagementActions recipe={recipe} canManage={canManageRecipe(viewer, recipe)} />
+        <RecipeManagementActions recipe={recipe} />
       </div>
 
-      <CookMode recipe={recipe} signedIn={viewer !== null}>
+      <CookMode recipe={recipe}>
         {/* Recipe header */}
         <section className="container grid gap-6 pbs-4 pbe-8 sm:pbs-5 lg:grid-cols-12 lg:gap-10 lg:pbe-10">
           {recipe.imageUrl && (
@@ -197,11 +181,7 @@ export default async function RecipePage({ params }: PageProps) {
 
             {/* Stays within thumb reach on phones while scrolling the recipe */}
             <div className="no-print sticky inset-be-3 z-30 mbs-6 rounded-2xl border border-border/70 bg-background/95 p-2 shadow-lg backdrop-blur sm:static sm:border-none sm:bg-transparent sm:p-0 sm:shadow-none">
-              <RecipeEngagementActions
-                recipe={recipe}
-                initialFavorite={isFavorite}
-                signedIn={viewer !== null}
-              />
+              <RecipeEngagementActions recipe={recipe} />
             </div>
           </div>
         </section>
@@ -260,7 +240,7 @@ export default async function RecipePage({ params }: PageProps) {
               )}
 
               <div className="no-print border-bs border-border/70 pbs-8">
-                <NutritionFacts recipe={recipe} signedIn={viewer !== null} />
+                <NutritionFacts recipe={recipe} />
               </div>
             </div>
           </div>

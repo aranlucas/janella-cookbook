@@ -1,16 +1,11 @@
 import { cache } from "react";
-import { getRecipeBySlug } from "@/lib/recipe-queries";
+import { getRecipeBySlug, readRecipes } from "@/lib/recipe-queries";
 import type { RecipeWithRelations } from "@/types/recipe";
 
-// Share one read between metadata and page rendering within this request only.
-export const getRecipe = cache(async function getRecipe(
+// Share one read between metadata and page rendering. Null means the recipe does not exist. A failed
+// read throws, because the recipe page is cached and would keep answering "not found".
+export const getRecipe = cache(function getRecipe(
   slug: string,
 ): Promise<RecipeWithRelations | null> {
-  try {
-    return await getRecipeBySlug(slug);
-  } catch (error) {
-    console.error("Error fetching recipe:", error);
-
-    return null;
-  }
+  return readRecipes(() => getRecipeBySlug(slug));
 });
