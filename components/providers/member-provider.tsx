@@ -39,7 +39,10 @@ export function MemberProvider({ children }: MemberProviderProps) {
         return ids;
       })
       .catch(() => {
-        /* Hearts are a convenience; the recipe page still shows the saved state. */
+        // Hearts are a convenience. Show none, so the favorite button still works.
+        if (!cancelled) {
+          setLoaded({ memberId, ids: new Set() });
+        }
       });
 
     return () => {
@@ -73,8 +76,16 @@ export function MemberProvider({ children }: MemberProviderProps) {
     const ids = loaded && loaded.memberId === memberId ? loaded.ids : null;
 
     return {
-      member: data ? { id: data.user.id, name: data.user.name, email: data.user.email } : null,
+      member: data
+        ? {
+            id: data.user.id,
+            name: data.user.name,
+            email: data.user.email,
+            role: data.user.role === "admin" ? "admin" : "member",
+          }
+        : null,
       isPending,
+      areFavoritesPending: isPending || (memberId !== undefined && ids === null),
       isFavorite: (recipeId) => ids?.has(recipeId) ?? false,
       setFavorite,
     };

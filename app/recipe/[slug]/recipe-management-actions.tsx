@@ -13,21 +13,24 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { useMember } from "@/components/providers/member-context";
 import { deleteRecipe } from "@/lib/actions";
+import { canManageRecipe } from "@/lib/permissions";
 import type { RecipeWithRelations } from "@/types/recipe";
 
 interface RecipeManagementActionsProps {
   readonly recipe: RecipeWithRelations;
-  /** Editing, re-importing and deleting are for the cook who shared the recipe, and admins. */
-  readonly canManage: boolean;
 }
 
 function printPage() {
   window.print();
 }
 
-export function RecipeManagementActions({ recipe, canManage }: RecipeManagementActionsProps) {
+export function RecipeManagementActions({ recipe }: RecipeManagementActionsProps) {
   const router = useRouter();
+  const { member } = useMember();
+  // Only decides which buttons show. The server checks every edit and delete again.
+  const canManage = canManageRecipe(member, recipe);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [isDeleting, startDeleteTransition] = useTransition();
 

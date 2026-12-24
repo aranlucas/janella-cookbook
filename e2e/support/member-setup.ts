@@ -5,7 +5,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { startPostgres } from "../../tests/support/postgres";
-import { AUTH_SECRET, MEMBER, OTHER_MEMBER } from "./member";
+import { AUTH_SECRET, MEMBER, OTHER_MEMBER, RENAMED_MEMBER } from "./member";
 
 // Starts the isolated suite's database and fills it with the test members and one recipe.
 export default async function setup(config: FullConfig) {
@@ -55,6 +55,7 @@ export async function createFixtures(connectionString: string, baseURL: string |
       [
         MEMBER,
         OTHER_MEMBER,
+        RENAMED_MEMBER,
         { name: "Signout Tester", state: "playwright/.cache/signout.json" },
       ].map(async (member) => {
         const user = await test.saveUser(

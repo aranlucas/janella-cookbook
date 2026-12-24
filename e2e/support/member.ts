@@ -7,6 +7,12 @@ export const AUTH_SECRET = "isolated-e2e-signing-secret-not-used-anywhere-else";
 /** The cook who shares recipes in the isolated suite. */
 export const MEMBER = { name: "Ana Tester", state: "playwright/.cache/member.json" } as const;
 
+/** A cook whose name a test changes, so no other test may rely on it. */
+export const RENAMED_MEMBER = {
+  name: "Before Rename",
+  state: "playwright/.cache/renamed-member.json",
+} as const;
+
 /** A second cook, for checking that one member cannot change another's recipe. */
 export const OTHER_MEMBER = {
   name: "Marcus Tester",

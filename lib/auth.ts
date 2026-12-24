@@ -2,6 +2,7 @@ import { sharedAuthOptions } from "./upstream-auth";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
+import { revalidatePath } from "next/cache";
 import { env } from "@/lib/env";
 import { prisma, withDatabaseRetry } from "@/lib/prisma";
 
@@ -68,6 +69,19 @@ export const auth = betterAuth({
     additionalFields: {
       // Promoted in the database only. Clients cannot set it.
       role: { type: "string", required: false, defaultValue: "member", input: false },
+    },
+  },
+  databaseHooks: {
+    user: {
+      update: {
+        // Cached pages carry each cook's name as a byline.
+        after() {
+          revalidatePath("/");
+          revalidatePath("/recipe/[slug]", "page");
+
+          return Promise.resolve();
+        },
+      },
     },
   },
   session: {

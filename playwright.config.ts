@@ -33,7 +33,15 @@ export default defineConfig({
 
   projects: [
     {
+      // Breaks the shared database for a moment, so it runs after every other test.
+      name: "database-outage",
+      testMatch: "database-outage.spec.ts",
+      dependencies: ["chromium"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
       name: "chromium",
+      testIgnore: "database-outage.spec.ts",
       use: { ...devices["Desktop Chrome"] },
       // A project server starts after globalSetup, so this commit is built and served against the
       // throwaway database started there. A top-level webServer would start before it.

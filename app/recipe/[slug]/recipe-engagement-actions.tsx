@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Heart, ChefHat, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,22 +15,22 @@ import { cn } from "@/lib/utils";
 
 interface RecipeEngagementActionsProps {
   readonly recipe: RecipeWithRelations;
-  /** Whether the signed-in member has favorited this recipe. */
-  readonly initialFavorite: boolean;
-  readonly signedIn: boolean;
   readonly className?: string;
 }
 
-export function RecipeEngagementActions({
-  recipe,
-  initialFavorite,
-  signedIn,
-  className,
-}: RecipeEngagementActionsProps) {
+export function RecipeEngagementActions({ recipe, className }: RecipeEngagementActionsProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { setFavorite } = useMember();
-  const [isFavorite, setIsFavorite] = useState(initialFavorite);
+
+  const {
+    member,
+    isPending,
+    areFavoritesPending,
+    isFavorite: isFavorited,
+    setFavorite,
+  } = useMember();
+
+  const isFavorite = isFavorited(recipe.id);
   const { markCooked, isSaving: isCooking } = useMadeThis(recipe.id);
   const { cookCount } = recipe;
   const [isFavoriting, startFavoriteTransition] = useTransition();
@@ -55,7 +55,7 @@ export function RecipeEngagementActions({
   };
 
   const handleToggleFavorite = () => {
-    if (!signedIn) {
+    if (!member) {
       askToSignIn("Sign in to keep your own favorites.");
 
       return;
@@ -74,7 +74,6 @@ export function RecipeEngagementActions({
         return;
       }
 
-      setIsFavorite(result.data.isFavorite);
       setFavorite(recipe.id, result.data.isFavorite);
       toast.success(
         result.data.isFavorite ? "Added to your favorites" : "Removed from your favorites",
@@ -83,7 +82,8 @@ export function RecipeEngagementActions({
   };
 
   const handleMarkCooked = () => {
-    if (!signedIn) {
+    // While the session loads, let the action decide: it answers a visitor with the same prompt.
+    if (!member && !isPending) {
       askToSignIn("Sign in to record that you made this.");
 
       return;
@@ -116,7 +116,7 @@ export function RecipeEngagementActions({
         variant="outline"
         size="lg"
         onClick={handleToggleFavorite}
-        disabled={isFavoriting}
+        disabled={isFavoriting || areFavoritesPending}
         aria-pressed={isFavorite}
         className={cn("gap-2 sm:px-4", isFavorite && "border-primary/40 text-primary")}
       >

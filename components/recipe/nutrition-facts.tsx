@@ -7,16 +7,17 @@ import { usePathname } from "next/navigation";
 import { useCompletion } from "@ai-sdk/react";
 import { Streamdown } from "streamdown";
 import { Button } from "@/components/ui/button";
+import { useMember } from "@/components/providers/member-context";
 import { Spinner } from "@/components/ui/spinner";
 import type { RecipeWithRelations } from "@/types/recipe";
 
 interface NutritionFactsProps {
   readonly recipe: RecipeWithRelations;
-  /** Estimates spend model quota, so only members can request one. */
-  readonly signedIn: boolean;
 }
 
-export function NutritionFacts({ recipe, signedIn }: NutritionFactsProps) {
+export function NutritionFacts({ recipe }: NutritionFactsProps) {
+  // Estimates spend model quota, so only members can request one.
+  const { member, isPending } = useMember();
   const pathname = usePathname();
   const [hasGenerated, setHasGenerated] = useState(false);
 
@@ -43,7 +44,7 @@ export function NutritionFacts({ recipe, signedIn }: NutritionFactsProps) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <h2 className="font-display text-2xl font-semibold">Nutrition</h2>
-        {signedIn && !hasGenerated && !isLoading && (
+        {member && !hasGenerated && !isLoading && (
           <Button onClick={handleGenerate} variant="outline" size="sm" className="text-sm">
             Generate with AI
           </Button>
@@ -82,7 +83,7 @@ export function NutritionFacts({ recipe, signedIn }: NutritionFactsProps) {
 
       {!hasGenerated && !isLoading && !completion && (
         <p className="text-base text-muted-foreground">
-          {signedIn ? (
+          {member || isPending ? (
             "Get an AI estimate of calories, protein, carbs, and fat per serving."
           ) : (
             <>

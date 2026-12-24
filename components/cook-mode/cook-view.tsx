@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { ArrowLeft, ArrowRight, Check, ChefHat, X } from "lucide-react";
+import { useMember } from "@/components/providers/member-context";
 import { Button } from "@/components/ui/button";
 import { useCookTimers, useFinishedTimers } from "@/hooks/use-cook-timers";
 import { useMadeThis } from "@/hooks/use-made-this";
@@ -23,7 +24,6 @@ interface CookViewProps {
   /** One past the last step is the finish screen. */
   readonly step: number;
   readonly isOpen: boolean;
-  readonly signedIn: boolean;
   readonly onStepChange: (step: number) => void;
   readonly onClose: () => void;
 }
@@ -78,15 +78,7 @@ function textSize(text: string): string {
     : "text-xl leading-snug sm:text-2xl sm:leading-snug";
 }
 
-function CookSteps({
-  recipe,
-  steps,
-  step,
-  signedIn,
-  onStepChange,
-  onClose,
-  stepRef,
-}: CookStepsProps) {
+function CookSteps({ recipe, steps, step, onStepChange, onClose, stepRef }: CookStepsProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const cookTimers = useCookTimers();
   const finished = useFinishedTimers(cookTimers);
@@ -247,7 +239,7 @@ function CookSteps({
                   cookTimers={cookTimers}
                 />
               ) : (
-                <FinishActions recipeId={recipe.id} signedIn={signedIn} />
+                <FinishActions recipeId={recipe.id} />
               )}
             </div>
             <StepIngredients
@@ -321,14 +313,14 @@ function CookSteps({
 
 interface FinishActionsProps {
   readonly recipeId: string;
-  readonly signedIn: boolean;
 }
 
 /** Only members can record a cook, so visitors just finish. */
-function FinishActions({ recipeId, signedIn }: FinishActionsProps) {
+function FinishActions({ recipeId }: FinishActionsProps) {
+  const { member } = useMember();
   const { markCooked, isSaving, isRecorded } = useMadeThis(recipeId);
 
-  if (!signedIn) {
+  if (!member) {
     return null;
   }
 

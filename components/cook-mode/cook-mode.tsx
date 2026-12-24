@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { type ComponentProps, Suspense, useEffect, useMemo } from "react";
 import { useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { useRecipeScale } from "@/components/recipe/recipe-scale-context";
@@ -34,9 +34,12 @@ function leaveCookUrl() {
   window.history.replaceState(null, "", url);
 }
 
+function CookViewFromUrl(props: Omit<ComponentProps<typeof CookView>, "isOpen">) {
+  return <CookView {...props} isOpen={useSearchParams().has(COOK_PARAM)} />;
+}
+
 interface CookModeProps {
   readonly recipe: RecipeWithRelations;
-  readonly signedIn: boolean;
   readonly children: React.ReactNode;
 }
 
@@ -49,10 +52,9 @@ export function CookMode(props: CookModeProps) {
   );
 }
 
-function CookModeState({ recipe, signedIn, children }: CookModeProps) {
+function CookModeState({ recipe, children }: CookModeProps) {
   const { slug } = recipe;
   const { servings, setServings } = useRecipeScale();
-  const isOpen = useSearchParams().has(COOK_PARAM);
   const progress = useCookState().progress[slug];
 
   const steps = useMemo(
@@ -96,15 +98,16 @@ function CookModeState({ recipe, signedIn, children }: CookModeProps) {
   return (
     <CookModeContext.Provider value={controls}>
       {children}
-      <CookView
-        recipe={recipe}
-        steps={steps}
-        step={step}
-        isOpen={isOpen}
-        signedIn={signedIn}
-        onStepChange={(next) => saveProgress(slug, next, servings)}
-        onClose={leaveCookUrl}
-      />
+      {/* The cached page has no query yet. Without this boundary the whole recipe would leave its HTML. */}
+      <Suspense>
+        <CookViewFromUrl
+          recipe={recipe}
+          steps={steps}
+          step={step}
+          onStepChange={(next) => saveProgress(slug, next, servings)}
+          onClose={leaveCookUrl}
+        />
+      </Suspense>
     </CookModeContext.Provider>
   );
 }
