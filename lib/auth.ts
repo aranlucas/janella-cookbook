@@ -66,7 +66,7 @@ export const auth = betterAuth({
   advanced: { cookiePrefix: "janella-shared" },
   user: {
     additionalFields: {
-      // Promoted in the database only (docs/accounts.md). Clients cannot set it.
+      // Promoted in the database only. Clients cannot set it.
       role: { type: "string", required: false, defaultValue: "member", input: false },
     },
   },

@@ -5,19 +5,7 @@
 
 ![Janella Cookbook logo, an open recipe book with a whisk](public/logo-bg.png)
 
-An open recipe library: anyone can read and cook from it, and invited cooks can share their own recipes. Save the recipes you cook, import new ones, and find them again when someone asks “What should we make tonight?” Next.js on Vercel; PostgreSQL + pgvector on Railway, and [ZeroRouter](https://zerorouter.fly.dev) for AI models.
-
-## Features
-
-- **Accounts by invitation.** Reading needs no account. Signing in with shared Auth lets a cook share recipes, keep their own favorites and use the assistant. Each recipe is edited only by the cook who shared it. See [accounts and access](docs/accounts.md).
-- **Share recipes** by hand or import a website, YouTube video, pasted text or recipe-card photo. Imports open as an editable draft first.
-- **Recipe pages** hold ingredients that scale to the servings you choose, steps, times, notes, rating, who shared it, a “made this” count and estimated nutrition.
-- **Cook mode** shows a recipe one step at a time in large type, with the ingredients each step uses at your servings. It keeps the screen awake, starts timers from the times in a step, and rings on whichever page you are on. The step, servings and timers stay on the device for 12 hours (`localStorage`), so a reload or Back loses nothing. No account needed.
-- **Cook pages** (`/cooks/<id>`) list everything one member has shared.
-- **Browse and search** by course or cuisine, or keyword plus semantic search.
-- **Shopping list** filled from recipe pages. It lives in the browser tab (`sessionStorage`) and is gone when the tab closes.
-- **AI assistant** (`/chat`, members only) for cooking help and grocery ordering. It signs in with OAuth (`lib/mcp-oauth.ts`, `app/callback`) to a separate meal-planner MCP service for store, pantry and cart tools. It cannot see your saved recipes.
-- **MCP endpoint** (`/api/mcp`) so an assistant can list, read and add recipes.
+An open recipe library: anyone can read and cook from it, and invited cooks can share their own recipes. Next.js on Vercel; PostgreSQL + pgvector on Railway, and [ZeroRouter](https://zerorouter.fly.dev) for AI models.
 
 ## Run locally
 
@@ -27,46 +15,38 @@ You need the Node.js version in `.node-version`, the pnpm version pinned in `pac
 pnpm install
 echo 'DATABASE_URL="postgresql://user:pass@localhost:5432/cookbook?schema=public"' > .env    # your local development database
 pnpm db:push            # create the schema (local databases only)
-pnpm dev
+NO_DEVSECRETS=true pnpm dev
 ```
 
 Open <https://janella-cookbook.localhost> ([Portless](https://github.com/vercel-labs/portless) may ask for `sudo` on first run).
 
-Reading works without an OAuth client. Public sign-up is closed. For sign-in, register a shared Auth web client and set `BETTER_AUTH_URL`, `BETTER_AUTH_CLIENT_ID`, `BETTER_AUTH_CLIENT_SECRET` and `BETTER_AUTH_SECRET`. For invitations and migration, see [accounts and access](docs/accounts.md).
+Put optional values in `.env.local`; [.env.schema](.env.schema) describes each one. Without `NO_DEVSECRETS=true`, `pnpm dev` gets secrets from Infisical through `devsecrets`, a script in the maintainer's homelab repo. AI features need `ZEROROUTER_API_KEY`; manual entry, structured website imports and keyword search work without it.
 
-`pnpm dev` checks the variables in [.env.schema](.env.schema) with [Varlock](https://varlock.dev) and gets secrets from Infisical through `devsecrets`, a script in the maintainer's homelab repo. Without `devsecrets`, run `NO_DEVSECRETS=true pnpm dev` and put your own values in `.env.local`.
+### Sign-in
 
-AI features need `ZEROROUTER_API_KEY`, an app key from [ZeroRouter](https://zerorouter.fly.dev) that starts with `sk-cp-`. Without it, manual entry, structured website imports and keyword search still work.
+Reading works without sign-in. To enable it, create a confidential web client in [Auth operator](https://auth.aranlucas.workers.dev/account/operator) with authorization code, PKCE, `client_secret_basic` and scopes `openid profile email`. Register exactly `<origin>/api/auth/callback/sidequest`; local development needs an HTTPS tunnel on a non-loopback host. Then set the four `BETTER_AUTH_*` variables. Use separate clients, secrets and databases for Preview and Production.
 
-The pool size, router URL and embedding model default to the values in [lib/env.ts](lib/env.ts). To override one, set it in `.env.local`.
-
-Embeddings default to `bge-m3`. To switch an existing database from `embeddinggemma-300m` and backfill vectors with `pnpm embeddings:reindex`, follow the [embedding migration runbook](docs/embedding-migration.md).
+Public sign-up is closed: a cook needs a shared Auth account first, which an operator creates with `pnpm run create-user <email> "<name>"` in `sidequest-labs/auth`. Admins are promoted in the database: `UPDATE "user" SET role = 'admin' WHERE id = 'local-user-id';`
 
 ## MCP endpoint
 
-Connect an OAuth-capable assistant to `https://janella-cookbook.vercel.app/api/mcp`. The client discovers shared Auth at `/.well-known/oauth-protected-resource/api/mcp`, registers and asks the cook to approve `cookbook:access`. Use the endpoint URL as the resource. Static bearer secrets no longer work.
-
-| Tool           | What it does                                                                                                                                                                                                                                  |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list_recipes` | Returns summaries with slugs and recipe page paths. Supports keyword `query`, `cuisine`, `course`, `difficulty`, `tag` (slug), and `maxTime`. Pagination uses `limit` (default 20, maximum 100) and `offset`, with total count and `hasMore`. |
-| `get_recipe`   | Takes a `slug` and returns the full recipe, including ordered ingredients and instructions, tags, images, notes, cooking history, and `sharedBy`.                                                                                             |
-| `add_recipe`   | Saves a complete recipe using the app's validation, transaction, search indexing, and page refresh logic. Requires `title`, `ingredients`, and `instructions`; accepts optional recipe metadata and a `saveKey` UUID for retry protection.    |
-
-Times are in minutes and array order sets ingredient and step order. Send a new `saveKey` UUID per recipe and reuse it only to retry the same save.
+Connect an OAuth-capable assistant to `https://janella-cookbook.vercel.app/api/mcp` and approve `cookbook:access`. Tools: `list_recipes`, `get_recipe` and `add_recipe`. Send a new `saveKey` UUID per added recipe and reuse it only to retry the same save.
 
 ## Checks
 
-`pnpm check` runs what CI runs: lint, formatting, types, Vitest, then a production build tested in Playwright. It takes about a minute and needs no `.env` file or secrets.
+`pnpm check` runs what CI runs, in about a minute. It needs Docker running but no `.env` file or secrets, and never uses your `DATABASE_URL`.
 
 ```sh
 pnpm exec playwright install --only-shell chromium    # once; add --with-deps on Linux
 pnpm check
 ```
 
-Docker must be running. Vitest and Playwright each start their own pgvector database on a free port, apply the migrations and remove it afterwards; they never use your `DATABASE_URL`. Without Docker, `pnpm test --project unit` runs everything except the database suites. Playwright serves the app on port 3000; set `PORT` if that is taken.
+Without Docker, `pnpm test --project unit` runs everything except the database suites. Set `PORT` if 3000 is taken. Live import tests need `LIVE_IMPORT_TESTS=1` and a ZeroRouter key.
 
-`pnpm check` does not cover live imports or deployed previews. Live import tests need `LIVE_IMPORT_TESTS=1` and a ZeroRouter key. For deployed previews see [deployment E2E checks](docs/deployment-e2e.md).
+To test a deployment, run the **E2E Tests** workflow with `deployment_url`. Locally, set `PLAYWRIGHT_BASE_URL` and `VERCEL_AUTOMATION_BYPASS_SECRET`, then run `pnpm test:e2e:deployment`. Remove `playwright/.cache/deployment.json` afterward; never commit or upload it.
 
-## Access boundary
+## Deploy
 
-Reading is public: pages and the read routes (`/api/recipes`, `/api/search`, `/api/filters`, `/api/schema`) need no account. Every write and every route that spends LLM quota (sharing and importing, edit, delete, favorites, the cooked count, `/api/chat`, `/api/nutrition`) needs a signed-in member, and a recipe is changed only by the cook who shared it or an admin. `/api/mcp` requires a scoped shared Auth access token. The full rules, setup and known limits are in [accounts and access](docs/accounts.md).
+Merging to `main` deploys to Production, but migrations are applied by hand. Run `pnpm db:migrate:deploy` against Production **before merging** a new migration, and against Preview before testing it. Keep migrations additive so the deployed code keeps working. Never use `db:push` on Production. Over a private TLS connection, use a separate migration login with `sslmode=require`, `sslaccept=strict` and `sslcert` in the migration URL.
+
+Changing `ZEROROUTER_EMBEDDING_MODEL` needs a reindex: `pnpm embeddings:reindex --limit=100` is a dry run, then repeat `pnpm embeddings:reindex --write --limit=25` until `candidates` is zero.

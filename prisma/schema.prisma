@@ -45,7 +45,7 @@ model Recipe {
 
   notes      String?
   rating     Int? // 1-5
-  // Pre-account shared flag. Kept in the table for docs/accounts.md; favorites now live in Favorite.
+  // Pre-account shared flag. Kept so old favorites can be carried over; favorites now live in Favorite.
   isFavorite Boolean   @default(false) @ignore
   cookCount  Int       @default(0)
   lastCooked DateTime?
