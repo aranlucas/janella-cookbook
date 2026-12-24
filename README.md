@@ -24,7 +24,7 @@ Put optional values in `.env.local`; [.env.schema](.env.schema) describes each o
 
 ### Sign-in
 
-Reading works without sign-in. To enable it, create a confidential web client in [Auth operator](https://auth.aranlucas.workers.dev/account/operator) with authorization code, PKCE, `client_secret_basic` and scopes `openid profile email`. Register exactly `<origin>/api/auth/callback/sidequest`; local development needs an HTTPS tunnel on a non-loopback host. Then set the four `BETTER_AUTH_*` variables. Use separate clients, secrets and databases for Preview and Production.
+Reading works without sign-in. To enable it, create a confidential web client in [Auth operator](https://auth.aranlucas.workers.dev/account/operator) with authorization code, PKCE, `client_secret_basic` and scopes `openid profile email`. Register exactly `<origin>/api/auth/callback/sidequest`; for local development that is `https://janella-cookbook.localhost/api/auth/callback/sidequest`, without a tunnel. Then set the four `BETTER_AUTH_*` variables. Use separate clients, secrets and databases for Preview and Production.
 
 Public sign-up is closed: a cook needs a shared Auth account first, which an operator creates with `pnpm run create-user <email> "<name>"` in `sidequest-labs/auth`. Admins are promoted in the database: `UPDATE "user" SET role = 'admin' WHERE id = 'local-user-id';`
 
