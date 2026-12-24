@@ -1,6 +1,7 @@
 import { ToolLoopAgent, createAgentUIStreamResponse } from "ai";
 import { auth, createMCPClient } from "@ai-sdk/mcp";
 import { ResultAsync } from "neverthrow";
+import { mcpFetch } from "@/lib/mcp-fetch";
 import { MCPOAuthProvider, AuthRequiredError } from "@/lib/mcp-oauth";
 import { headers } from "next/headers";
 import { chatModel } from "@/lib/ai";
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
 
   // Auth is handled separately — AuthRequiredError needs its own 401 response
   const authResult = await ResultAsync.fromPromise(
-    auth(authProvider, { serverUrl: new URL(MCP_SERVER_URL) }),
+    auth(authProvider, { serverUrl: new URL(MCP_SERVER_URL), fetchFn: mcpFetch }),
     (error) => error,
   );
 
@@ -73,6 +74,7 @@ export async function POST(request: Request) {
           type: "http",
           url: MCP_SERVER_URL,
           authProvider,
+          fetch: mcpFetch,
         },
       });
 

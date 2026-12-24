@@ -2,7 +2,7 @@
 
 The app now reaches both models through [ZeroRouter](https://zerorouter.fly.dev) instead of FreeLLMAPI. Spaces, dimensions and stored vectors are unchanged. On December 23, 2026 the live gateway served `bge-m3` as `@cf/baai/bge-m3` (1024 dimensions) and `embeddinggemma-300m` as `@cf/google/embeddinggemma-300m` (768).
 
-Production had not switched families at that point: its old `FREELLM_EMBEDDING_MODEL` setting was still `embeddinggemma-300m`. Carry that value over as `ZEROROUTER_EMBEDDING_MODEL=embeddinggemma-300m` before deploying the ZeroRouter change. Without it the app uses the `bge-m3` default, and semantic search finds nothing until the rollout below fills that index. Cloudflare is the only provider ZeroRouter lists for `embeddinggemma-300m`, and [its notice](https://developers.cloudflare.com/changelog/post/2026-11-05-planned-model-deprecations/) says the model stops responding on November 20, 2026, so plan the move even while it still answers.
+On December 24, 2026 all 46 production recipes were indexed in the `bge-m3:v1` space and production's `ZEROROUTER_EMBEDDING_MODEL` changed from `embeddinggemma-300m` to `bge-m3`. Production had no vectors in either space before that, so semantic search had been finding nothing. Cloudflare is the only provider ZeroRouter lists for `embeddinggemma-300m`, and [its notice](https://developers.cloudflare.com/changelog/post/2026-11-05-planned-model-deprecations/) says the model stops responding on November 20, 2026, so do not switch back to it.
 
 ## Replacement decision (checked November 6, 2026)
 

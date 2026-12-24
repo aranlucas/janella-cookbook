@@ -1,10 +1,11 @@
 import { PrismaClient } from "@prisma/client";
 import { attachDatabasePool } from "@vercel/functions";
-import { Pool } from "pg";
+import type { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { databaseConnection } from "./database-connection";
 import { isTransientDatabaseError, type ThrownValue, thrownValueSchema } from "./errors";
 import { env } from "./env";
+import { WakingPool } from "./waking-pool";
 
 type PrismaGlobal = typeof globalThis & {
   prisma: PrismaClient | undefined;
@@ -28,7 +29,7 @@ function sleep(ms: number): Promise<void> {
 const globalForPrisma = globalThis as PrismaGlobal;
 
 function createPrismaClient() {
-  const pool = new Pool({
+  const pool = new WakingPool({
     ...databaseConnection(env.DATABASE_URL, env.DATABASE_SSL_CA),
     max: env.DATABASE_POOL_MAX,
     idleTimeoutMillis: env.VERCEL_URL ? 5_000 : 30_000,

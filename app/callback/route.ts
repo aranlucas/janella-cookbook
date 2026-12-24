@@ -1,4 +1,5 @@
 import { auth } from "@ai-sdk/mcp";
+import { mcpFetch } from "@/lib/mcp-fetch";
 import { MCPOAuthProvider } from "@/lib/mcp-oauth";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
@@ -39,6 +40,7 @@ export async function GET(request: NextRequest) {
     const result = await auth(authProvider, {
       serverUrl: new URL(MCP_SERVER_URL),
       authorizationCode: code,
+      fetchFn: mcpFetch,
     });
 
     if (result === "AUTHORIZED") {
