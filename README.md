@@ -24,7 +24,7 @@ You need the Node.js version in `.node-version`, the pnpm version pinned in `pac
 
 ```sh
 pnpm install
-cp .env.example .env    # set DATABASE_URL to a local development database
+echo 'DATABASE_URL="postgresql://user:pass@localhost:5432/cookbook?schema=public"' > .env    # your local development database
 pnpm db:push            # create the schema (local databases only)
 pnpm dev
 ```
@@ -33,9 +33,11 @@ Open <https://janella-cookbook.localhost> ([Portless](https://github.com/vercel-
 
 Reading works without an OAuth client. Public sign-up is closed. For sign-in, register a shared Auth web client and set `BETTER_AUTH_URL`, `BETTER_AUTH_CLIENT_ID`, `BETTER_AUTH_CLIENT_SECRET` and `BETTER_AUTH_SECRET`. For invitations and migration, see [accounts and access](docs/accounts.md).
 
-AI features need `ZEROROUTER_API_KEY` in `.env.local`, an app key from [ZeroRouter](https://zerorouter.fly.dev) that starts with `sk-cp-`. Without it, manual entry, structured website imports and keyword search still work.
+`pnpm dev` checks the variables in [.env.schema](.env.schema) with [Varlock](https://varlock.dev) and gets secrets from Infisical through `devsecrets`, a script in the maintainer's homelab repo. Without `devsecrets`, run `NO_DEVSECRETS=true pnpm dev` and put your own values in `.env.local`.
 
-The pool size, router URL and embedding model default to the values in [lib/env.ts](lib/env.ts). To override one, uncomment its line in your local copy of [.env.example](.env.example) and set the new value.
+AI features need `ZEROROUTER_API_KEY`, an app key from [ZeroRouter](https://zerorouter.fly.dev) that starts with `sk-cp-`. Without it, manual entry, structured website imports and keyword search still work.
+
+The pool size, router URL and embedding model default to the values in [lib/env.ts](lib/env.ts). To override one, set it in `.env.local`.
 
 Embeddings default to `bge-m3`. To switch an existing database from `embeddinggemma-300m` and backfill vectors with `pnpm embeddings:reindex`, follow the [embedding migration runbook](docs/embedding-migration.md).
 
