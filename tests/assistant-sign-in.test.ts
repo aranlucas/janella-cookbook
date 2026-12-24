@@ -84,7 +84,17 @@ const results = new Map<string, unknown>([
       serverInfo: { name: "grocery", version: "1" },
     },
   ],
-  ["tools/list", { tools: [] }],
+  [
+    "tools/list",
+    {
+      tools: [
+        {
+          name: "get_shopping_list",
+          inputSchema: { type: "object", properties: { listId: { type: "string" } } },
+        },
+      ],
+    },
+  ],
   ["resources/list", { resources: [] }],
 ]);
 
@@ -150,4 +160,22 @@ test("the assistant asks for sign-in again when the grocery server rejects the s
 
   expect(response.status).toBe(401);
   expect(signInSchema.parse(await response.json()).error).toBe("auth_required");
+});
+
+test("the assistant lets the model leave out optional tool arguments", async () => {
+  storeToken("granted");
+
+  const gateway = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(new Response("data: [DONE]\n\n", { status: 200 }));
+
+  await (await ask()).text();
+
+  const [input, init] = gateway.mock.calls[0] ?? [];
+  const sent: unknown = await new Request(input ?? "https://unsent.example.test", init).json();
+
+  // Without this the gateway makes every argument required, and the model invents values.
+  expect(sent).toMatchObject({
+    tools: [{ function: { name: "get_shopping_list", strict: false } }],
+  });
 });

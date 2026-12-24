@@ -1,7 +1,6 @@
 import { ToolLoopAgent, createAgentUIStreamResponse } from "ai";
 import { createMCPClient } from "@ai-sdk/mcp";
 import { ResultAsync } from "neverthrow";
-import { tolerateNullArguments } from "@/lib/mcp-arguments";
 import { mcpFetch } from "@/lib/mcp-fetch";
 import { MCPOAuthProvider, AuthRequiredError } from "@/lib/mcp-oauth";
 import { headers } from "next/headers";
@@ -60,7 +59,7 @@ export async function POST(request: Request) {
       });
 
       const [tools, resourceList] = await Promise.all([
-        mcpClient.tools().then(tolerateNullArguments),
+        mcpClient.tools(),
         mcpClient.listResources(),
       ]);
 
@@ -71,6 +70,11 @@ export async function POST(request: Request) {
           return `## ${r.name}:\n${JSON.stringify(data.contents)}`;
         }),
       );
+
+      // ZeroRouter's models must fill in every argument, even optional ones, unless strict is off.
+      for (const tool of Object.values(tools)) {
+        Object.assign(tool, { strict: false });
+      }
 
       return { tools, resourceContents };
     })(),
