@@ -1,6 +1,7 @@
 import { ToolLoopAgent, createAgentUIStreamResponse } from "ai";
 import { createMCPClient } from "@ai-sdk/mcp";
 import { ResultAsync } from "neverthrow";
+import { tolerateNullArguments } from "@/lib/mcp-arguments";
 import { mcpFetch } from "@/lib/mcp-fetch";
 import { MCPOAuthProvider, AuthRequiredError } from "@/lib/mcp-oauth";
 import { headers } from "next/headers";
@@ -59,7 +60,7 @@ export async function POST(request: Request) {
       });
 
       const [tools, resourceList] = await Promise.all([
-        mcpClient.tools(),
+        mcpClient.tools().then(tolerateNullArguments),
         mcpClient.listResources(),
       ]);
 
