@@ -15,12 +15,12 @@ You need the Node.js version in `.node-version`, the pnpm version pinned in `pac
 pnpm install
 echo 'DATABASE_URL="postgresql://user:pass@localhost:5432/cookbook?schema=public"' > .env    # your local development database
 pnpm db:push            # create the schema (local databases only)
-NO_DEVSECRETS=true pnpm dev
+NO_INFISICAL=true pnpm dev
 ```
 
 Open <https://janella-cookbook.localhost> ([Portless](https://github.com/vercel-labs/portless) may ask for `sudo` on first run).
 
-Put optional values in `.env.local`; [.env.schema](.env.schema) describes each one. Without `NO_DEVSECRETS=true`, `pnpm dev` gets secrets from Infisical through `devsecrets`, a script in the maintainer's homelab repo. AI features need `ZEROROUTER_API_KEY`; manual entry, structured website imports and keyword search work without it.
+Put optional values in `.env.local`; [.env.schema](.env.schema) describes each one. Without `NO_INFISICAL=true`, `pnpm dev` gets secrets from the maintainer's Infisical, using a login in the macOS Keychain. AI features need `ZEROROUTER_API_KEY`; manual entry, structured website imports and keyword search work without it.
 
 ### Sign-in
 
