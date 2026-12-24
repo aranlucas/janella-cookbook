@@ -18,7 +18,7 @@ export default function PrivacyPage() {
     {
       id: "visitors",
       title: "Reading Without an Account",
-      body: "You can read, search and cook from every recipe without an account. We do not use advertising or tracking cookies. Your shopping list and unsaved recipe drafts stay in your own browser.",
+      body: "You can read, search and cook from every recipe without an account. We do not use advertising or tracking cookies. Your shopping list, cooking progress, timers and unsaved recipe drafts stay in your own browser.",
     },
     {
       id: "information",

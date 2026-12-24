@@ -5,9 +5,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { Heart, ChefHat, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { toggleFavorite, markAsCooked } from "@/lib/actions";
+import { toggleFavorite } from "@/lib/actions";
 import { AddToShoppingListButton } from "@/components/shopping/add-to-shopping-list-button";
+import { StartCookingButton } from "@/components/cook-mode/start-cooking-button";
 import { useMember } from "@/components/providers/member-context";
+import { useMadeThis } from "@/hooks/use-made-this";
 import type { RecipeWithRelations } from "@/types/recipe";
 import { cn } from "@/lib/utils";
 
@@ -29,9 +31,9 @@ export function RecipeEngagementActions({
   const pathname = usePathname();
   const { setFavorite } = useMember();
   const [isFavorite, setIsFavorite] = useState(initialFavorite);
-  const [cookCount, setCookCount] = useState(recipe.cookCount);
+  const { markCooked, isSaving: isCooking } = useMadeThis(recipe.id);
+  const { cookCount } = recipe;
   const [isFavoriting, startFavoriteTransition] = useTransition();
-  const [isCooking, startCookTransition] = useTransition();
 
   // Visitors keep the buttons: pressing one explains the account and offers the way in.
   const askToSignIn = (message: string) => {
@@ -87,27 +89,15 @@ export function RecipeEngagementActions({
       return;
     }
 
-    startCookTransition(async () => {
-      const result = await markAsCooked(recipe.id);
-
-      if (!result.success) {
-        if (result.code === "SIGN_IN_REQUIRED") {
-          askToSignIn(result.error);
-        } else {
-          toast.error(result.error);
-        }
-
-        return;
-      }
-
-      setCookCount(result.data.cookCount);
-      toast.success("Recipe marked as cooked!");
-    });
+    markCooked();
   };
 
   return (
     <div className={cn("grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center", className)}>
+      <StartCookingButton className="col-span-2" />
+
       <Button
+        variant="outline"
         onClick={handleMarkCooked}
         disabled={isCooking}
         size="lg"
@@ -116,7 +106,7 @@ export function RecipeEngagementActions({
         <ChefHat className="size-4 transition-transform group-hover:-rotate-12" />
         I Made This
         {cookCount > 0 && (
-          <span className="rounded-full bg-primary-foreground/20 px-1.5 text-xs font-semibold tabular-nums">
+          <span className="rounded-full bg-muted px-1.5 text-xs font-semibold tabular-nums">
             {cookCount}
           </span>
         )}

@@ -3,6 +3,9 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* A phone on its side: cook mode gives the step the room */
+@custom-variant short (@media (height < 30rem));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -243,6 +246,18 @@
 }
 
 @utility intake-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+
+/* Cook mode: the step beside its ingredients on wide screens, and Next as the larger target */
+@utility cook-step-grid {
+  grid-template-columns: minmax(0, 1fr);
+  @media (width >= 64rem) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+@utility cook-nav-grid {
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
 }
 

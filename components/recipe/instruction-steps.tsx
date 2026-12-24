@@ -1,4 +1,5 @@
 import { Timer } from "lucide-react";
+import { groupInstructions } from "@/lib/recipe-groups";
 import { cn } from "@/lib/utils";
 import type { Instruction } from "@/types/recipe";
 
@@ -8,32 +9,17 @@ interface InstructionStepsProps {
 }
 
 export function InstructionSteps({ instructions, className }: InstructionStepsProps) {
-  const groupedInstructions = new Map<string, Instruction[]>();
-
-  for (const instruction of instructions) {
-    const group = instruction.group?.trim() ?? "";
-    const items = groupedInstructions.get(group) ?? [];
-    items.push(instruction);
-    groupedInstructions.set(group, items);
-  }
-
-  for (const group of groupedInstructions.values()) {
-    group.sort((a, b) => a.sortOrder - b.sortOrder);
-  }
-
-  const groups = [...groupedInstructions.entries()];
+  const groups = groupInstructions(instructions);
 
   return (
     <div className={cn("flex flex-col gap-8", className)}>
-      {groups.map(([groupName, groupInstructions]) => (
-        <div key={groupName || "ungrouped"}>
-          {groupName && (
-            <h3 className="mbe-4 font-display text-2xl font-semibold text-foreground">
-              {groupName}
-            </h3>
+      {groups.map(({ name, items }) => (
+        <div key={name || "ungrouped"}>
+          {name && (
+            <h3 className="mbe-4 font-display text-2xl font-semibold text-foreground">{name}</h3>
           )}
           <ol className="flex flex-col gap-5">
-            {groupInstructions.map((instruction, index) => (
+            {items.map((instruction, index) => (
               <li key={instruction.id} className="flex gap-x-4">
                 <span
                   aria-hidden="true"

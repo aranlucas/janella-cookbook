@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getRecipe } from "./get-recipe";
+import { CookMode } from "@/components/cook-mode/cook-mode";
+import { StartCookingButton } from "@/components/cook-mode/start-cooking-button";
 import { RecipeMeta } from "@/components/recipe/recipe-meta";
 import { IngredientList } from "@/components/recipe/ingredient-list";
-import { RecipeScaleProvider } from "@/components/recipe/recipe-scale-provider";
 import { ServingsControl } from "@/components/recipe/servings-control";
 import { InstructionSteps } from "@/components/recipe/instruction-steps";
 import { NutritionFacts } from "@/components/recipe/nutrition-facts";
@@ -107,7 +108,7 @@ export default async function RecipePage({ params }: PageProps) {
         <RecipeManagementActions recipe={recipe} canManage={canManageRecipe(viewer, recipe)} />
       </div>
 
-      <RecipeScaleProvider servings={recipe.servings}>
+      <CookMode recipe={recipe} signedIn={viewer !== null}>
         {/* Recipe header */}
         <section className="container grid gap-6 pbs-4 pbe-8 sm:pbs-5 lg:grid-cols-12 lg:gap-10 lg:pbe-10">
           {recipe.imageUrl && (
@@ -223,9 +224,12 @@ export default async function RecipePage({ params }: PageProps) {
 
             <div className="flex flex-col gap-10 lg:col-span-7 xl:col-span-8">
               <div className="recipe-content">
-                <h2 className="mbe-5 font-display text-2xl font-semibold sm:text-3xl">
-                  Instructions
-                </h2>
+                <div className="mbe-5 flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="font-display text-2xl font-semibold sm:text-3xl">Instructions</h2>
+                  <div className="no-print flex flex-wrap gap-2">
+                    <StartCookingButton variant="outline" withStartOver />
+                  </div>
+                </div>
                 <InstructionSteps instructions={recipe.instructions} />
               </div>
 
@@ -261,7 +265,7 @@ export default async function RecipePage({ params }: PageProps) {
             </div>
           </div>
         </section>
-      </RecipeScaleProvider>
+      </CookMode>
     </AppLayout>
   );
 }
