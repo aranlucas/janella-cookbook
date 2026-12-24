@@ -60,7 +60,7 @@ No production migration, configuration change or inference call is performed by 
      AND e."searchText" = r."searchText";
    ```
 
-   Recipes without stored search text are skipped rather than mutated by this command. Repair their projection through the normal recipe edit/save flow, then rerun the batch. Verify representative English and non-English searches and filters with actual recipes before considering the migration complete. The retained similarity threshold (0.35) is not a quality benchmark for the new model; evaluate retrieval quality during rollout.
+   Recipes without stored search text are skipped rather than mutated by this command. Repair their projection through the normal recipe edit/save flow, then rerun the batch. Verify representative English and non-English searches and filters with actual recipes before considering the migration complete. The similarity cutoff was raised from 0.35 to 0.48 after the rollout: at 0.35, `bge-m3` matched all 46 recipes for "something with chicken". Across 12 test queries, unrelated ones peaked at 0.42 and food ones at 0.51 to 0.63, so 0.48 returns 3 to 29 recipes for food and none for the rest.
 
 ## Rollback
 
