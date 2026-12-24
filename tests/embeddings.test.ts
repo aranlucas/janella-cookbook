@@ -38,7 +38,7 @@ describe("ZeroRouter embeddings", () => {
     const [url, request] = fetchMock.mock.calls[0];
     expect(url).toBe("https://router.example/v1/embeddings");
     expect(new Headers(request?.headers).get("authorization")).toBe("Bearer synthetic-router-key");
-    expect(new Headers(request?.headers).get("x-zerorouter-omit-trace")).toBe("1");
+    expect(new Headers(request?.headers).has("x-zerorouter-omit-trace")).toBe(false);
     expect(JSON.parse(z.string().parse(request?.body))).toMatchObject({
       model: "bge-m3",
       input: ["tomato toast"],
