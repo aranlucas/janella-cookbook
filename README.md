@@ -5,7 +5,7 @@
 
 ![Janella Cookbook logo, an open recipe book with a whisk](public/logo-bg.png)
 
-An open recipe library: anyone can read and cook from it, and invited cooks can share their own recipes. Save the recipes you cook, import new ones, and find them again when someone asks “What should we make tonight?” Next.js on Vercel; PostgreSQL + pgvector and a [FreeLLMAPI](https://freellmapi-production-1175.up.railway.app) service on Railway.
+An open recipe library: anyone can read and cook from it, and invited cooks can share their own recipes. Save the recipes you cook, import new ones, and find them again when someone asks “What should we make tonight?” Next.js on Vercel; PostgreSQL + pgvector on Railway, and [ZeroRouter](https://zerorouter.fly.dev) for AI models.
 
 ## Features
 
@@ -33,9 +33,9 @@ Open <https://janella-cookbook.localhost> ([Portless](https://github.com/vercel-
 
 Reading works without an OAuth client. Public sign-up is closed. For sign-in, register a shared Auth web client and set `BETTER_AUTH_URL`, `BETTER_AUTH_CLIENT_ID`, `BETTER_AUTH_CLIENT_SECRET` and `BETTER_AUTH_SECRET`. For invitations and migration, see [accounts and access](docs/accounts.md).
 
-AI features need `FREELLM_API_KEY` in `.env.local` (FreeLLMAPI → Keys → Unified API key). Without it, manual entry, structured website imports and keyword search still work.
+AI features need `ZEROROUTER_API_KEY` in `.env.local`, an app key from [ZeroRouter](https://zerorouter.fly.dev) that starts with `sk-cp-`. Without it, manual entry, structured website imports and keyword search still work.
 
-The pool size, router URL and models default to the values in [lib/env.ts](lib/env.ts). To override one, uncomment its line in your local copy of [.env.example](.env.example) and set the new value.
+The pool size, router URL and embedding model default to the values in [lib/env.ts](lib/env.ts). To override one, uncomment its line in your local copy of [.env.example](.env.example) and set the new value.
 
 Embeddings default to `bge-m3`. To switch an existing database from `embeddinggemma-300m` and backfill vectors with `pnpm embeddings:reindex`, follow the [embedding migration runbook](docs/embedding-migration.md).
 
@@ -62,7 +62,7 @@ pnpm check
 
 Docker must be running. Vitest and Playwright each start their own pgvector database on a free port, apply the migrations and remove it afterwards; they never use your `DATABASE_URL`. Without Docker, `pnpm test --project unit` runs everything except the database suites. Playwright serves the app on port 3000; set `PORT` if that is taken.
 
-`pnpm check` does not cover live imports or deployed previews. Live import tests need `LIVE_IMPORT_TESTS=1` and a FreeLLMAPI key. For deployed previews see [deployment E2E checks](docs/deployment-e2e.md).
+`pnpm check` does not cover live imports or deployed previews. Live import tests need `LIVE_IMPORT_TESTS=1` and a ZeroRouter key. For deployed previews see [deployment E2E checks](docs/deployment-e2e.md).
 
 ## Access boundary
 

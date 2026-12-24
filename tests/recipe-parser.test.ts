@@ -197,7 +197,7 @@ describe("extractStructuredRecipe", () => {
 describe("AI recipe parsing", () => {
   beforeEach(() => {
     vi.resetModules();
-    vi.stubEnv("FREELLM_API_KEY", "test-cookbook-key");
+    vi.stubEnv("ZEROROUTER_API_KEY", "test-cookbook-key");
   });
 
   afterEach(() => {
@@ -224,7 +224,7 @@ describe("AI recipe parsing", () => {
     expect(failure).toMatchObject({
       code: "EXTERNAL_API_ERROR",
       statusCode: 502,
-      details: { service: "FreeLLMAPI" },
+      details: { service: "ZeroRouter" },
     });
     expect(failure).not.toHaveProperty("cause");
     expect(failure).toMatchObject({ originalError: undefined });
@@ -247,7 +247,7 @@ describe("AI recipe parsing", () => {
       parseRecipeFromHtml("<p>private-prompt</p>", "https://example.org/private-link"),
     ).rejects.toMatchObject({
       code: "EXTERNAL_API_ERROR",
-      message: "FreeLLMAPI API error: Could not read this recipe. Try again or enter it manually.",
+      message: "ZeroRouter API error: Could not read this recipe. Try again or enter it manually.",
       originalError: undefined,
     });
     expect(inspect(log.mock.calls, { depth: null })).not.toMatch(/private-|SyntaxError/);

@@ -92,7 +92,7 @@ export function semanticSearch(
     .mapErr(
       (error) =>
         new ExternalApiError(
-          "FreeLLMAPI",
+          "ZeroRouter",
           "Failed to generate embedding for search query",
           thrownValueSchema.parse(error),
         ),

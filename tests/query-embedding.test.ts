@@ -36,9 +36,9 @@ function stubRouter(failFirst = false) {
 
 beforeEach(() => {
   vi.resetModules();
-  vi.stubEnv("FREELLM_API_KEY", "synthetic-router-key");
-  vi.stubEnv("FREELLM_BASE_URL", "https://router.example/v1");
-  vi.stubEnv("FREELLM_EMBEDDING_MODEL", "bge-m3");
+  vi.stubEnv("ZEROROUTER_API_KEY", "synthetic-router-key");
+  vi.stubEnv("ZEROROUTER_BASE_URL", "https://router.example/v1");
+  vi.stubEnv("ZEROROUTER_EMBEDDING_MODEL", "bge-m3");
 });
 
 afterEach(() => {

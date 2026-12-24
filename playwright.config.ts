@@ -45,7 +45,11 @@ export default defineConfig({
         env:
           process.env.LIVE_IMPORT_TESTS === "1"
             ? isolatedApp
-            : { ...isolatedApp, FREELLM_BASE_URL: "http://127.0.0.1:1/v1", FREELLM_API_KEY: "" },
+            : {
+                ...isolatedApp,
+                ZEROROUTER_BASE_URL: "http://127.0.0.1:1/v1",
+                ZEROROUTER_API_KEY: "",
+              },
         url: baseURL,
         // Another server on this port could be using a real database.
         reuseExistingServer: false,

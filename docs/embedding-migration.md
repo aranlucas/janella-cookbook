@@ -1,6 +1,12 @@
 # Move semantic search to BGE-M3
 
+The app now reaches both models through [ZeroRouter](https://zerorouter.fly.dev) instead of FreeLLMAPI. Spaces, dimensions and stored vectors are unchanged. On December 23, 2026 the live gateway served `bge-m3` as `@cf/baai/bge-m3` (1024 dimensions) and `embeddinggemma-300m` as `@cf/google/embeddinggemma-300m` (768).
+
+Production had not switched families at that point: its old `FREELLM_EMBEDDING_MODEL` setting was still `embeddinggemma-300m`. Carry that value over as `ZEROROUTER_EMBEDDING_MODEL=embeddinggemma-300m` before deploying the ZeroRouter change. Without it the app uses the `bge-m3` default, and semantic search finds nothing until the rollout below fills that index. Cloudflare is the only provider ZeroRouter lists for `embeddinggemma-300m`, and [its notice](https://developers.cloudflare.com/changelog/post/2026-11-05-planned-model-deprecations/) says the model stops responding on November 20, 2026, so plan the move even while it still answers.
+
 ## Replacement decision (checked November 6, 2026)
+
+This section records the choice made while the app used FreeLLMAPI.
 
 Use FreeLLMAPI family `bge-m3`: multilingual, 1024-dimensional vectors, currently hosted by [Cloudflare](https://developers.cloudflare.com/workers-ai/models/bge-m3/). FreeLLMAPI's [seeded catalog](https://github.com/tashfeenahmed/freellmapi/blob/main/server/src/db/migrations/20260101_000000_legacy_baseline.ts) includes Cloudflare `@cf/baai/bge-m3` and Hugging Face `BAAI/bge-m3`. Its [embedding router](https://github.com/tashfeenahmed/freellmapi/blob/main/server/src/services/embeddings.ts) falls back within a family, not between embedding models. This app keeps that routing and the existing five-second timeout; errors fall back to keyword search.
 
@@ -14,16 +20,16 @@ Availability is verified in Cloudflare documentation and current FreeLLMAPI upst
 - New vectors use `bge-m3:v1`. An explicit legacy override uses `embeddinggemma-300m:v1`, never unlabelled old vectors. No old vector is relabelled, padded or truncated.
 - Search requires the exact space and current `searchText`. A dimension-guarded SQL `CASE` also prevents distance calculations against another family's vectors if filters are reordered.
 - Writes use the source text as a stale-job guard. Search checks it again, including after an older app instance updates a recipe during rolling deployment.
-- Responses must identify the configured family and contain finite, nonzero vectors of the expected width. The router's [public response contract](https://github.com/tashfeenahmed/freellmapi/blob/main/server/src/routes/proxy.ts) returns the family as `model`, including after provider fallback. Unexpected model responses fail closed.
+- Responses must identify the configured family and contain finite, nonzero vectors of the expected width. ZeroRouter keeps fallback within the requested family and returns the serving provider's model ID, such as `@cf/baai/bge-m3` or `BAAI/bge-m3`, so the last segment of `model` must equal the configured family. Unexpected model responses fail closed.
 - The existing 8,000-character input bound and input preparation are unchanged. If preprocessing, pooling or an incompatible provider implementation changes, increment the space version and reindex. Model family alone is not a license to change pooling.
 
 ## Rollout checklist
 
 No production migration, configuration change or inference call is performed by opening this PR.
 
-1. Back up the database. Verify deployment settings and that FreeLLMAPI enables `bge-m3` for the cookbook client. Use a synthetic phrase for a smoke request; expect `model: "bge-m3"`, 1024 finite nonzero values, and an enabled provider. Do not set a different-width alias or `auto`.
+1. Back up the database. Verify deployment settings and that ZeroRouter serves `bge-m3` to the cookbook's app key. That key must have no provider or model lists and no token budget, because ZeroRouter blocks embeddings for restricted keys. Use a synthetic phrase for a smoke request; expect a `model` ending in `bge-m3`, 1024 finite nonzero values, and an enabled provider. Do not set a different-width alias or `auto`.
 2. Test the migration and application against an isolated development database first. Merging to `main` deploys the new app to production, so apply `pnpm db:migrate:deploy` to production with the migration login from [accounts](accounts.md#setup) **before** merging. Do not use `db:push` on production. A missing table makes embedding jobs/search fail and fall back, so avoid that ordering error.
-3. Deploy the new app with `FREELLM_EMBEDDING_MODEL=bge-m3` (or remove the old override to use the new default). An existing `embeddinggemma-300m` override is intentionally not silently rewritten. Coordinate the Vercel setting with deployment. Chat and recipe parsing settings do not change.
+3. Deploy the new app with `ZEROROUTER_EMBEDDING_MODEL=bge-m3` (or remove the old override to use the new default). An existing `embeddinggemma-300m` override is intentionally not silently rewritten. Coordinate the Vercel setting with deployment. Chat and recipe parsing settings do not change.
 4. Initially, keyword search remains available while semantic coverage is empty. From the approved environment, load the same database, router URL/key and model settings as the app. `.env` and `.env.local` are loaded by the command; process environment values take precedence. Start with the default dry run:
 
    ```sh
@@ -38,7 +44,7 @@ No production migration, configuration change or inference call is performed by 
    pnpm embeddings:reindex --write --limit=25
    ```
 
-   This sends stored recipe search text to the configured FreeLLMAPI providers and may consume their quota. It is not run automatically at deployment or in a database migration. Continue in bounded batches until `candidates` is zero. The maximum per invocation is 10,000. Completed recipes are skipped on subsequent runs; errors stop the batch without discarding earlier successful rows. Recipes edited during a call are counted as `stale`, not indexed; rerun to pick up their latest text. No legacy vector is deleted.
+   This sends stored recipe search text to the configured ZeroRouter providers and may consume their quota. It is not run automatically at deployment or in a database migration. Continue in bounded batches until `candidates` is zero. The maximum per invocation is 10,000. Completed recipes are skipped on subsequent runs; errors stop the batch without discarding earlier successful rows. Recipes edited during a call are counted as `stale`, not indexed; rerun to pick up their latest text. No legacy vector is deleted.
 
 6. Audit coverage, including old recipes with missing search text, using a read-only query:
 

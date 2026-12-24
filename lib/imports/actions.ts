@@ -116,7 +116,7 @@ export async function previewRecipe(form: FormData): Promise<ActionResult<Import
       return {
         success: false,
         error:
-          parsed.error.details?.service === "FreeLLMAPI"
+          parsed.error.details?.service === "ZeroRouter"
             ? "The free model could not finish reading this recipe. Your input is still here. Try again, or paste the text and edit it manually."
             : parsed.error.message,
       };

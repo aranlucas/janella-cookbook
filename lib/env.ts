@@ -10,17 +10,10 @@ export const env = createEnv({
     DATABASE_URL: z.url(),
     DATABASE_SSL_CA: z.string().trim().min(1).optional(),
     DATABASE_POOL_MAX: z.coerce.number().int().positive().default(5),
-    FREELLM_API_KEY: z.string().min(1).optional(),
-    FREELLM_BASE_URL: z.url().default("https://freellmapi-production-1175.up.railway.app/v1"),
-    FREELLM_MODEL: z.string().min(1).default("auto"),
-    FREELLM_RECIPE_MODEL: z
-      .string()
-      .min(1)
-      .default("auto:fast")
-      // Existing deployments use "auto"; prioritize speed for recipe extraction there too.
-      .transform((model) => (model === "auto" ? "auto:fast" : model)),
+    ZEROROUTER_API_KEY: z.string().min(1).optional(),
+    ZEROROUTER_BASE_URL: z.url().default("https://zerorouter.fly.dev/v1"),
     // Every supported family has its own versioned index. Keep the legacy option for staged rollback.
-    FREELLM_EMBEDDING_MODEL: z.enum(["bge-m3", "embeddinggemma-300m"]).default("bge-m3"),
+    ZEROROUTER_EMBEDDING_MODEL: z.enum(["bge-m3", "embeddinggemma-300m"]).default("bge-m3"),
     BETTER_AUTH_CLIENT_ID: z.string().min(1).optional(),
     BETTER_AUTH_CLIENT_SECRET: z.string().min(1).optional(),
     // Signs account sessions. Local development and tests fall back to a fixed value in lib/auth.ts.
@@ -46,11 +39,9 @@ export const env = createEnv({
     DATABASE_URL: process.env.DATABASE_URL,
     DATABASE_SSL_CA: process.env.DATABASE_SSL_CA,
     DATABASE_POOL_MAX: process.env.DATABASE_POOL_MAX,
-    FREELLM_API_KEY: process.env.FREELLM_API_KEY,
-    FREELLM_BASE_URL: process.env.FREELLM_BASE_URL,
-    FREELLM_MODEL: process.env.FREELLM_MODEL,
-    FREELLM_RECIPE_MODEL: process.env.FREELLM_RECIPE_MODEL,
-    FREELLM_EMBEDDING_MODEL: process.env.FREELLM_EMBEDDING_MODEL,
+    ZEROROUTER_API_KEY: process.env.ZEROROUTER_API_KEY,
+    ZEROROUTER_BASE_URL: process.env.ZEROROUTER_BASE_URL,
+    ZEROROUTER_EMBEDDING_MODEL: process.env.ZEROROUTER_EMBEDDING_MODEL,
     BETTER_AUTH_CLIENT_ID: process.env.BETTER_AUTH_CLIENT_ID,
     BETTER_AUTH_CLIENT_SECRET: process.env.BETTER_AUTH_CLIENT_SECRET,
     BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,

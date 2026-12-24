@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 
-function embeddingResponse(embedding: number[], model = "bge-m3") {
+function embeddingResponse(embedding: number[], model = "@cf/baai/bge-m3") {
   return Response.json({
     object: "list",
     model,
@@ -12,12 +12,12 @@ function embeddingResponse(embedding: number[], model = "bge-m3") {
   });
 }
 
-describe("FreeLLMAPI embeddings", () => {
+describe("ZeroRouter embeddings", () => {
   beforeEach(() => {
     vi.resetModules();
-    vi.stubEnv("FREELLM_API_KEY", "synthetic-router-key");
-    vi.stubEnv("FREELLM_BASE_URL", "https://router.example/v1");
-    vi.stubEnv("FREELLM_EMBEDDING_MODEL", "bge-m3");
+    vi.stubEnv("ZEROROUTER_API_KEY", "synthetic-router-key");
+    vi.stubEnv("ZEROROUTER_BASE_URL", "https://router.example/v1");
+    vi.stubEnv("ZEROROUTER_EMBEDDING_MODEL", "bge-m3");
   });
 
   afterEach(() => {
@@ -38,6 +38,7 @@ describe("FreeLLMAPI embeddings", () => {
     const [url, request] = fetchMock.mock.calls[0];
     expect(url).toBe("https://router.example/v1/embeddings");
     expect(new Headers(request?.headers).get("authorization")).toBe("Bearer synthetic-router-key");
+    expect(new Headers(request?.headers).get("x-zerorouter-omit-trace")).toBe("1");
     expect(JSON.parse(z.string().parse(request?.body))).toMatchObject({
       model: "bge-m3",
       input: ["tomato toast"],
@@ -59,13 +60,38 @@ describe("FreeLLMAPI embeddings", () => {
     expect(result._unsafeUnwrapErr().message).toContain("Invalid embedding dimensions or values");
   });
 
-  test("rejects another model even when it returns the expected dimensions", async () => {
+  // Every ID ZeroRouter's catalog lists for this family, plus the family name itself.
+  test.each(["@cf/baai/bge-m3", "BAAI/bge-m3", "ellm/BAAI/bge-m3", "bge-m3"])(
+    "accepts the pinned family served as %s",
+    async (servedModel) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn<typeof fetch>().mockResolvedValue(
+          embeddingResponse(
+            Array.from({ length: 1024 }, () => 0.25),
+            servedModel,
+          ),
+        ),
+      );
+      const { generateEmbedding, embeddingSpace } = await import("@/lib/embeddings");
+
+      expect((await generateEmbedding("tomato toast")).isOk()).toBe(true);
+      expect(embeddingSpace).toBe("bge-m3:v1");
+    },
+  );
+
+  test.each([
+    "another-family",
+    "@cf/google/embeddinggemma-300m",
+    "BAAI/bge-m3-unsupervised",
+    "bge-m3/other",
+  ])("rejects %s even when it returns the expected dimensions", async (servedModel) => {
     vi.stubGlobal(
       "fetch",
       vi.fn<typeof fetch>().mockResolvedValue(
         embeddingResponse(
           Array.from({ length: 1024 }, () => 0.25),
-          "another-family",
+          servedModel,
         ),
       ),
     );
@@ -77,13 +103,13 @@ describe("FreeLLMAPI embeddings", () => {
   });
 
   test("supports an explicitly pinned legacy family in a separate versioned space", async () => {
-    vi.stubEnv("FREELLM_EMBEDDING_MODEL", "embeddinggemma-300m");
+    vi.stubEnv("ZEROROUTER_EMBEDDING_MODEL", "embeddinggemma-300m");
     vi.stubGlobal(
       "fetch",
       vi.fn<typeof fetch>().mockResolvedValue(
         embeddingResponse(
           Array.from({ length: 768 }, () => 0.25),
-          "embeddinggemma-300m",
+          "@cf/google/embeddinggemma-300m",
         ),
       ),
     );
@@ -120,7 +146,7 @@ describe("FreeLLMAPI embeddings", () => {
 
     expect(failure).toMatchObject({
       code: "EXTERNAL_API_ERROR",
-      details: { service: "FreeLLMAPI" },
+      details: { service: "ZeroRouter" },
       originalError: undefined,
     });
     expect(failure.message).not.toContain("Provider unavailable");
