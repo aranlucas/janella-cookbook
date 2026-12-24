@@ -106,6 +106,9 @@ export function semanticSearch(
     );
 }
 
+// Measured on production recipes with bge-m3: unrelated queries peak at 0.42, food queries at 0.51 to 0.63.
+const MIN_SIMILARITY = 0.48;
+
 function semanticMatches(queryEmbedding: readonly number[], filters: SearchFilters): Prisma.Sql {
   const embeddingString = `[${queryEmbedding.join(",")}]`;
 
@@ -123,7 +126,7 @@ function semanticMatches(queryEmbedding: readonly number[], filters: SearchFilte
       JOIN "RecipeEmbedding" e ON e."recipeId" = r.id
       WHERE ${Prisma.join(buildFilterConditions(filters), " AND ")}
     ) AS candidates
-    WHERE similarity > 0.35
+    WHERE similarity > ${MIN_SIMILARITY}
   `;
 }
 
