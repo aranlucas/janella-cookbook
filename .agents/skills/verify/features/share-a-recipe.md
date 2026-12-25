@@ -21,7 +21,7 @@ Preconditions: Doctor passed.
 
    ```sh
    as_cook member; visit /recipes/new; act click "getByRole('button', { name: /Manual Write/ })"; press_button 'Save recipe'
-   shows 'Recipe title is required'; at /recipes/new
+   shows 'Recipe title is required'; address /recipes/new
    ```
 
 2. Fill it in with markup in the title. The page shows the title as text, and the address leaves the markup out.
@@ -29,7 +29,7 @@ Preconditions: Doctor passed.
    ```sh
    T=$(date +%s); act fill "getByLabel('Recipe Title')" "Verify <b>pie</b> & \"quotes\" $T"
    fill_in 'Ingredient 1 name' "cardamom$T"; act fill "getByLabel('Step 1 text')" 'Toast gently.'; press_button 'Save recipe'
-   shows 'Shared by' && shows "Verify <b>pie</b> & \"quotes\" $T" && at "/recipe/verify-pie-and-quotes-$T"
+   shows 'Shared by' && shows "Verify <b>pie</b> & \"quotes\" $T" && address "/recipe/verify-pie-and-quotes-$T"
    equal 'saved rows' "$(row "select count(*), min(u.name) from \"Recipe\" r join \"user\" u on u.id = r.\"createdById\" where slug = 'verify-pie-and-quotes-$T'")" '1|Ana Tester'
    act screenshot --filename=recipe.png; stayed_local
    ```
@@ -38,7 +38,7 @@ Preconditions: Doctor passed.
 
    ```sh
    press_button 'Edit recipe' && shows 'Edit Recipe' && act fill "getByLabel('Step 1 text')" 'Toast until golden.' && press_button 'Update Recipe'
-   shows 'Toast until golden.' && hides 'Toast gently.' && at "/recipe/verify-pie-and-quotes-$T"
+   shows 'Toast until golden.' && hides 'Toast gently.' && address "/recipe/verify-pie-and-quotes-$T"
    equal 'saved step' "$(row "select i.text from \"Instruction\" i join \"Recipe\" r on r.id = i.\"recipeId\" where slug = 'verify-pie-and-quotes-$T'")" 'Toast until golden.'
    ```
 

@@ -36,7 +36,7 @@ Preconditions: Doctor passed.
 
    ```sh
    as_visitor; visit "/recipe/mine-$T"; shows 'Stir.'; equal 'edit and delete' "$(buttons)" 0; press_button Favorite; shows 'Sign in to keep your own favorites.'
-   visit "/recipe/mine-$T/edit"; at "/sign-in?next=%2Frecipe%2Fmine-$T%2Fedit"; visit /recipes/new; at '/sign-in?next=%2Frecipes%2Fnew'; visit /account; at '/sign-in?next=%2Faccount'
+   visit "/recipe/mine-$T/edit"; address "/sign-in?next=%2Frecipe%2Fmine-$T%2Fedit"; visit /recipes/new; address '/sign-in?next=%2Frecipes%2Fnew'; visit /account; address '/sign-in?next=%2Faccount'
    ```
 
 4. The routes refuse a visitor too, before any model call.
@@ -51,7 +51,7 @@ Preconditions: Doctor passed.
    ```sh
    as_cook member; visit /account; fill_in Name "Ana $T"; press_button 'Save name'; shows 'Name saved'; visit "/recipe/mine-$T"; shows "Ana $T"
    visit /account; fill_in Name 'Ana Tester'; press_button 'Save name'; shows 'Name saved'
-   as_cook signout; visit /account; press_button 'Sign out'; act run-code "async page => { await page.waitForURL((url) => url.pathname !== '/account'); }"; visit /account; at '/sign-in?next=%2Faccount'
+   as_cook signout; visit /account; press_button 'Sign out'; act run-code "async page => { await page.waitForURL((url) => url.pathname !== '/account'); }"; visit /account; address '/sign-in?next=%2Faccount'
    ```
 
 ## Gotchas

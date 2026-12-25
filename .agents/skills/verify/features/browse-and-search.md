@@ -32,7 +32,7 @@ Preconditions: Doctor passed.
    ```sh
    titles() { pw --raw eval '() => [...document.querySelectorAll("main a[href^=\"/recipe/\"] :is(h2, h3)")].map((h) => h.innerText).join(", ")'; }
    as_visitor; visit /; act fill "getByRole('searchbox', { name: 'Search within collection...' })" "zaatar$T"; act press Enter
-   shows '1 recipe' && at "/?q=zaatar$T" && equal 'found' "$(titles)" "\"Zucchini $T\""
+   shows '1 recipe' && address "/?q=zaatar$T" && equal 'found' "$(titles)" "\"Zucchini $T\""
    visit "/search?q=anise$T"; shows 'Showing results for' && equal 'found' "$(titles)" "\"Apple $T\""
    visit "/?q=cumin$((T + 7))"; shows '1 recipe' && equal 'its tile' "$(pw --raw eval '() => document.querySelector("main a[href^=\"/recipe/\"] span[aria-hidden]").innerText')" '"🥒"'
    visit "/?q=nothing$T"; shows 'No recipes found'; stayed_local
@@ -48,7 +48,7 @@ Preconditions: Doctor passed.
 4. Pick a category. It lists the recipe that has it, and not the others.
 
    ```sh
-   visit /categories; act click "getByRole('main').getByRole('link', { name: /Sauce/ })"; shows 'Sauce Recipes' && shows 'Pantry tomato sauce' && hides "Zucchini $T"; at '/?category=sauce'
+   visit /categories; act click "getByRole('main').getByRole('link', { name: /Sauce/ })"; shows 'Sauce Recipes' && shows 'Pantry tomato sauce' && hides "Zucchini $T"; address '/?category=sauce'
    ```
 
 5. See every page at both widths. None is wider than the window. Open the pictures.

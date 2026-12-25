@@ -56,7 +56,7 @@ fill_in() { act fill "getByLabel('$1', { exact: true })" "$2"; }
 visit() { act goto "$URL$1"; }
 as_cook() { act state-load "$COPY/playwright/.cache/$1.json"; }
 as_visitor() { act cookie-clear; }
-at() { equal address "$(pw --raw eval '() => location.pathname + location.search')" "\"$1\""; }
+address() { equal 'page address' "$(pw --raw eval '() => location.pathname + location.search')" "\"$1\""; }
 row() { [ -n "$CHECKED" ] || { echo "STOP: Doctor has not passed"; return 1; }; docker exec "$DATABASE" psql -U verify -d verify -Atc "$1" 2>&1; }
 answer_to() { [ -n "$CHECKED" ] || { echo "STOP: Doctor has not passed"; return 1; }; curl -s -o /dev/null -w '%{http_code}' "$@"; }
 inspect() { [ -n "$CHECKED" ] || { echo "STOP: Doctor has not passed"; return 1; }; clean_env "$RUN/cli/node_modules/.bin/mcp-inspector" --cli --server-url "$URL/api/mcp" --stored-auth-only --format json "$@"; }
