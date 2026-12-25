@@ -165,7 +165,7 @@ export function AppLayout({
 
       <div className="flex flex-1">
         {navigation && <aside className="w-64 bg-gray-100 p-4">{navigation}</aside>}
-        <main className="flex-1">
+        <main className="min-w-0 flex-1">
           {pageHeader ? (
             <PageHeader {...pageHeader} breadcrumbs={breadcrumbs} />
           ) : (
