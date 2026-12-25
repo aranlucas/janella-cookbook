@@ -7,7 +7,7 @@ description: Verify Janella Cookbook by running the production build on a throwa
 
 `pnpm check` covers the suites. This holds the running app open, so that you can use it as a cook and as an MCP client. No account or secret is needed: [prepare.ts](../../../e2e/verify/prepare.ts) fills a new database with one recipe and signs in the cooks Ana Tester and Marcus Tester, and [outside.ts](../../../e2e/verify/outside.ts) stands in for shared Auth's signing key.
 
-Run everything from the repository root in one zsh or bash shell. Needs Docker, `pnpm`, `jq`, `lsof` and Google Chrome.
+Run everything from the repository root in one zsh or bash 5 shell. macOS's own `/bin/bash` 3.2 can lose lines of a pasted block: there, save each block to a file and `source` it. Needs Docker, `pnpm`, `jq`, `lsof` and Google Chrome.
 
 ## Launch
 
@@ -74,7 +74,7 @@ Any `FAILED:` line is a finding. `stayed_local` covers the page since it was las
 
 ```sh
 checks() {
-  local pid port server build
+  local pid port server build saved
   proxy doctor > "$EVIDENCE/portless.txt" && echo "proxy is ours" &&
     pid=$(proxy list --json | jq -er --arg h "$NAME.localhost" '.routes[] | select(.hostname == $h) | .pid') && port=$(proxy list --json | jq -er --arg h "$NAME.localhost" '.routes[] | select(.hostname == $h) | .port') &&
     ps -ww -o command= -p "$pid" | grep -qF "$RUN/" && echo "route is ours" &&
@@ -83,7 +83,7 @@ checks() {
     build=_next/static/$(cat "$COPY/.next/BUILD_ID")/_buildManifest.js && curl -sf "$URL/$build" | cmp - "$COPY/.next/${build#_next/}" && echo "server has this build" &&
     [ -n "$SUMS" ] && [ "$SUMS" = "$(checksums "$REPO")" ] && [ "$SUMS" = "$(checksums "$COPY")" ] && echo "build is current" &&
     [ "$(docker port "$DATABASE" | grep -c .)" = 1 ] && docker port "$DATABASE" | grep -q '^5432/tcp -> 127\.0\.0\.1:' && echo "database is open to this machine only" &&
-    [ "$(curl -sf "$URL/api/recipes/pantry-tomato-sauce" | jq -r .data.id)" = "$(docker exec "$DATABASE" psql -U verify -d verify -Atc "select id from \"Recipe\" where slug = 'pantry-tomato-sauce'")" ] && echo "app reads this database" &&
+    saved=$(docker exec "$DATABASE" psql -U verify -d verify -Atc "select id from \"Recipe\" where slug = 'pantry-tomato-sauce'") && [ -n "$saved" ] && [ "$(curl -sf "$URL/api/recipes/pantry-tomato-sauce" | jq -r .data.id)" = "$saved" ] && echo "app reads this database" &&
     printf '{"browser":{"isolated":true,"launchOptions":{"args":["--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE *.localhost"]}}}' > "$RUN/browser.json" &&
     raw_browser open --config="$RUN/browser.json" "$URL/" > /dev/null && raw_browser state-load "$COPY/playwright/.cache/member.json" > /dev/null && raw_browser goto "$URL/account" > /dev/null && [ "$(raw_browser --raw eval '() => [location.pathname, document.body.innerText.includes("Ana Tester") || [...document.querySelectorAll("input")].some((i) => i.value === "Ana Tester")].join(" ")')" = '"/account true"' ] && echo "browser is signed in as Ana" &&
     [ "$(raw_browser --raw eval '() => fetch("http://192.0.2.1/", { signal: AbortSignal.timeout(5000) }).catch((error) => error.name + ": " + error.message)')" = '"TypeError: Failed to fetch"' ] && echo "browser cannot leave the machine"
