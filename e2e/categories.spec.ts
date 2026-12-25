@@ -16,11 +16,7 @@ test.describe("Categories page", () => {
     const categoryCards = page.locator('a[href^="/?category="]');
     const emptyState = page.getByText(/No categories/i);
 
-    await expect(categoryCards.first().or(page.getByText(/No categories/i))).toBeVisible();
-    const hasCategories = (await categoryCards.count()) > 0;
-    const hasEmpty = await emptyState.isVisible().catch(() => false);
-
-    expect(hasCategories || hasEmpty).toBe(true);
+    await expect(categoryCards.first().or(emptyState)).toBeVisible();
   });
 
   test("clicking a category navigates to filtered recipes", async ({ page }) => {

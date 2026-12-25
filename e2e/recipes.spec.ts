@@ -28,10 +28,6 @@ test.describe("Recipes page", () => {
     ).toBeVisible();
   });
 
-  test("displays recipe cards or empty state", async ({ page }) => {
-    await openRecipeGrid(page);
-  });
-
   test("search within recipes redirects with query param", async ({ page }) => {
     await page.goto("/");
 
