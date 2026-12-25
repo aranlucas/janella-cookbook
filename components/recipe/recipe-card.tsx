@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Clock, Heart } from "lucide-react";
 import { RecipeImage } from "@/components/ui/recipe-image";
 import { useMember } from "@/components/providers/member-context";
-import { cn, formatMinutes } from "@/lib/utils";
+import { cn, formatMinutes, initial } from "@/lib/utils";
 import type { Difficulty } from "@/types/recipe";
 import type { RecipeCardData } from "@/lib/recipe-queries";
 
@@ -66,7 +66,7 @@ export function RecipeCard({
             aria-hidden="true"
             className="absolute inset-0 flex items-center justify-center bg-card font-display text-7xl font-semibold text-primary/25 transition-colors group-hover:text-primary/40 sm:text-8xl"
           >
-            {recipe.title.trim().charAt(0).toUpperCase()}
+            {initial(recipe.title)}
           </span>
         )}
         {isFavorite(recipe.id) && (

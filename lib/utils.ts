@@ -11,3 +11,8 @@ export function formatMinutes(minutes: number): string {
 
   return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`;
 }
+
+/** The first letter of a title or name, or a whole emoji, for the tile shown when there is no picture. */
+export function initial(name: string): string {
+  return (Array.from(name.trim())[0] ?? "").toUpperCase();
+}

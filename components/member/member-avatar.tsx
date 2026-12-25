@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn, initial } from "@/lib/utils";
 
 interface MemberAvatarProps {
   readonly name: string;
@@ -15,7 +15,7 @@ export function MemberAvatar({ name, className }: MemberAvatarProps) {
         className,
       )}
     >
-      {name.trim().charAt(0).toUpperCase() || "?"}
+      {initial(name) || "?"}
     </span>
   );
 }

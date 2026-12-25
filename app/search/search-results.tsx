@@ -6,7 +6,7 @@ import { hybridSearch } from "@/lib/search";
 import { RecipeImage } from "@/components/ui/recipe-image";
 import { EmptyState } from "@/components/layout/page-state";
 import type { SearchResult } from "@/types/recipe";
-import { formatMinutes } from "@/lib/utils";
+import { formatMinutes, initial } from "@/lib/utils";
 
 interface SearchResultsProps {
   readonly query: string;
@@ -65,7 +65,7 @@ export async function SearchResults({ query }: SearchResultsProps) {
                     aria-hidden="true"
                     className="absolute inset-0 flex items-center justify-center font-display text-4xl font-semibold text-primary/25"
                   >
-                    {recipe.title.trim().charAt(0).toUpperCase()}
+                    {initial(recipe.title)}
                   </span>
                 )}
               </div>
