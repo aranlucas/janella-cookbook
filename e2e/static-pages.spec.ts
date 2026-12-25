@@ -21,7 +21,8 @@ test.describe("Terms page", () => {
   test("renders terms of service", async ({ page }) => {
     await page.goto("/terms");
 
-    // The page should load without error
-    await expect(page.locator("main")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Terms of Service", exact: true }),
+    ).toBeVisible();
   });
 });
