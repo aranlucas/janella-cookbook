@@ -179,3 +179,104 @@ test("the assistant lets the model leave out optional tool arguments", async () 
     tools: [{ function: { name: "get_shopping_list", strict: false } }],
   });
 });
+
+test("a greeting advertises grocery resources without reading them into the prompt", async () => {
+  storeToken("granted");
+  results.set("resources/list", { resources: [{ name: "Catalog", uri: "grocery://catalog" }] });
+
+  const gateway = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("data: [DONE]\n\n"));
+
+  try {
+    await (await ask()).text();
+
+    const [input, init] = gateway.mock.calls[0] ?? [];
+    const sent = await new Request(input ?? "https://unsent.example.test", init).text();
+
+    expect(sent).toContain("read_grocery_resource");
+    expect(sent).toContain("Catalog");
+
+    // The fake service rejects resources/read. An eager read would never reach the model.
+    expect(gateway).toHaveBeenCalledTimes(1);
+  } finally {
+    results.set("resources/list", { resources: [] });
+  }
+});
+
+test("two grocery validation errors force a final answer without another tool call", async () => {
+  storeToken("granted");
+  results.set("tools/call", {
+    isError: true,
+    content: [{ type: "text", text: "Invalid list ID" }],
+  });
+
+  const gateway = simulateToolCalls("get_shopping_list", {}, 2);
+
+  try {
+    await (await ask()).text();
+
+    expect(gateway).toHaveBeenCalledTimes(3);
+
+    const [input, init] = gateway.mock.calls[2];
+
+    expect(await new Request(input, init).json()).toMatchObject({ tool_choice: "none" });
+  } finally {
+    results.delete("tools/call");
+  }
+});
+
+function simulateToolCalls(name: string, args: Record<string, number>, repeats: number) {
+  let calls = 0;
+
+  return vi.spyOn(globalThis, "fetch").mockImplementation(() => {
+    const n = ++calls;
+
+    const delta =
+      n <= repeats
+        ? {
+            role: "assistant",
+            tool_calls: [
+              {
+                index: 0,
+                id: `call_${n}`,
+                type: "function",
+                function: { name, arguments: JSON.stringify(args) },
+              },
+            ],
+          }
+        : { role: "assistant", content: "Unable to read lists." };
+
+    const chunk = {
+      choices: [{ index: 0, delta, finish_reason: n <= repeats ? "tool_calls" : "stop" }],
+    };
+
+    return Promise.resolve(
+      new Response(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`, {
+        headers: { "Content-Type": "text/event-stream" },
+      }),
+    );
+  });
+}
+
+test("a resource lookup returns only the requested page to the model", async () => {
+  storeToken("granted");
+
+  const uri = "grocery://catalog";
+
+  results.set("resources/list", { resources: [{ name: "Catalog", uri }] });
+  results.set("resources/read", { contents: [{ uri, text: "x".repeat(8000) + "last page" }] });
+
+  const gateway = simulateToolCalls("read_grocery_resource", { index: 0, page: 1 }, 1);
+
+  try {
+    await (await ask()).text();
+
+    const [input, init] = gateway.mock.calls[1];
+    const body = await new Request(input, init).text();
+
+    expect(body).toContain("last page");
+    expect(body).not.toContain("x".repeat(100));
+  } finally {
+    results.set("resources/list", { resources: [] });
+    results.delete("resources/read");
+  }
+});

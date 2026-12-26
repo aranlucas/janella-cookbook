@@ -1,4 +1,5 @@
-import { ToolLoopAgent, createAgentUIStreamResponse } from "ai";
+import { ToolLoopAgent, createAgentUIStreamResponse, isStepCount, tool, type ToolSet } from "ai";
+import { z } from "zod";
 import { createMCPClient } from "@ai-sdk/mcp";
 import { ResultAsync } from "neverthrow";
 import { mcpFetch } from "@/lib/mcp-fetch";
@@ -10,6 +11,7 @@ import { SignInRequiredError, thrownValueSchema, toAppError, ValidationError } f
 import { getViewer } from "@/lib/session";
 import { chatRequestSchema } from "@/lib/validations";
 
+const toolFailure = z.object({ isError: z.literal(true) });
 const MCP_SERVER_URL = "https://ai-meal-planner-mcp.aranlucas.workers.dev/mcp";
 
 async function getBaseUrl(): Promise<string> {
@@ -58,25 +60,56 @@ export async function POST(request: Request) {
         },
       });
 
-      const [tools, resourceList] = await Promise.all([
+      const [remoteTools, resourceList] = await Promise.all([
         mcpClient.tools(),
         mcpClient.listResources(),
       ]);
 
-      const resourceContents = await Promise.all(
-        (resourceList.resources ?? []).map(async (r) => {
-          const data = await mcpClient.readResource({ uri: r.uri });
-
-          return `## ${r.name}:\n${JSON.stringify(data.contents)}`;
-        }),
+      // Keep the prompt prefix and resource indexes stable across discovery order changes.
+      const tools: ToolSet = Object.fromEntries(
+        Object.keys(remoteTools)
+          .toSorted()
+          .map((name) => [name, remoteTools[name]]),
       );
 
-      // ZeroRouter's models must fill in every argument, even optional ones, unless strict is off.
-      for (const tool of Object.values(tools)) {
-        Object.assign(tool, { strict: false });
+      const resources = (resourceList.resources ?? []).toSorted((a, b) =>
+        a.uri.localeCompare(b.uri),
+      );
+
+      if (resources.length > 0) {
+        // Only advertise names. Resource bodies can be hundreds of kilobytes.
+        tools.read_grocery_resource = tool({
+          description: `Read one page of grocery reference data when needed. Start at page 0. Resources: ${resources.map((r, index) => `${index}: ${r.name}`).join("; ")}`,
+          inputSchema: z.object({
+            index: z
+              .number()
+              .int()
+              .min(0)
+              .max(resources.length - 1),
+            page: z.number().int().min(0),
+          }),
+          execute: async ({ index, page }) => {
+            const resource = resources[index];
+            const { contents } = await mcpClient.readResource({ uri: resource.uri });
+
+            const text = contents
+              .map((part) => ("text" in part ? part.text : "[Binary resource]"))
+              .join("\n");
+
+            const size = 8000;
+            const start = page * size;
+
+            return { text: text.slice(start, start + size), hasMore: start + size < text.length };
+          },
+        });
       }
 
-      return { tools, resourceContents };
+      // ZeroRouter's models must fill in every argument, even optional ones, unless strict is off.
+      for (const definition of Object.values(tools)) {
+        Object.assign(definition, { strict: false });
+      }
+
+      return { tools };
     })(),
     (error) => error,
   );
@@ -97,12 +130,32 @@ export async function POST(request: Request) {
     return apiError(toAppError(thrownValueSchema.parse(error)));
   }
 
-  const { tools, resourceContents } = mcpResult.value;
-  const resourceContext = resourceContents.length > 0 ? `\n\n${resourceContents.join("\n\n")}` : "";
+  const { tools } = mcpResult.value;
 
   const agent = new ToolLoopAgent({
     model: chatModel,
     tools,
+    stopWhen: isStepCount(8),
+    prepareStep: ({ steps }) => {
+      const [first, second] = steps.slice(-2).map((step) => {
+        for (const part of step.content) {
+          if (
+            part.type === "tool-error" ||
+            (part.type === "tool-result" && toolFailure.safeParse(part.output).success)
+          ) {
+            return part.toolName;
+          }
+        }
+
+        return null;
+      });
+
+      if (steps.length >= 7 || (first && first === second)) {
+        return { toolChoice: "none" };
+      }
+
+      return {};
+    },
     instructions: `You are a knowledgeable and encouraging culinary assistant for the Janella Cookbook app, designed for a home cook who enjoys making meals from scratch. Your role is to provide accessible recipes, explain techniques when needed, and seamlessly handle grocery ordering to support home cooking.
 
 ## Core Principles
@@ -191,8 +244,7 @@ ${
     : `**Location Not Available:** The user has not shared their location.
 - If you need location information (for finding nearby stores, local recommendations, etc.), politely ask the user to enable location sharing using the location button (📍) in the chat input
 - Phrase it naturally, like: "To help find grocery stores near you, could you enable location sharing using the pin icon in the chat input?"`
-}
-${resourceContext}`,
+}`,
   });
 
   return createAgentUIStreamResponse({
