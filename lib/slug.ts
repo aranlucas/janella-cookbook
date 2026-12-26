@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import slugify from "slugify";
 import { ResultAsync } from "neverthrow";
 import { prisma } from "./prisma";
@@ -44,10 +45,13 @@ export function generateUniqueSlug(
   );
 }
 
-export function generateTagSlug(name: string): string {
-  return slugify(name, {
-    lower: true,
-    strict: true,
-    trim: true,
-  });
+export function generateTagSlug(name: string, taken?: ReadonlySet<string>): string {
+  const slug = slugify(name, { lower: true, strict: true, trim: true });
+
+  if (slug && slug.length <= 100 && !taken?.has(slug)) {
+    return slug;
+  }
+
+  // Strict slugify never emits "_". Keep the fallback separate from ordinary tag slugs.
+  return `tag_${createHash("sha256").update(name.toLowerCase()).digest("hex")}`;
 }
