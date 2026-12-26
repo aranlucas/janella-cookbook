@@ -143,6 +143,62 @@ function deferEmbeddingGeneration(recipeId: string, searchText: string) {
   after(searchProjection.embeddingJob(recipeId, searchText));
 }
 
+// A slug can lose part or all of a name. Match saved names first, including legacy blank slugs.
+async function resolveTags(tx: Prisma.TransactionClient, tags: readonly string[]) {
+  const names = new Map<string, string>();
+
+  for (const tag of tags) {
+    const name = tag.trim().normalize();
+
+    if (name && !names.has(name.toLowerCase())) {
+      names.set(name.toLowerCase(), name);
+    }
+  }
+
+  if (!names.size) {
+    return [];
+  }
+
+  const requested = [...names.values()];
+
+  const saved = await tx.tag.findMany({
+    where: {
+      OR: [
+        {
+          name: {
+            in: requested.flatMap((name) => [name, name.normalize("NFD")]),
+            mode: "insensitive",
+          },
+        },
+        { slug: { in: requested.map((name) => generateTagSlug(name)) } },
+      ],
+    },
+  });
+
+  const byName = new Map(saved.map((tag) => [tag.name.normalize().toLowerCase(), tag.id]));
+  const taken = new Set(saved.map((tag) => tag.slug));
+
+  return Promise.all(
+    [...names].map(([key, name]) => {
+      const id = byName.get(key);
+
+      if (id) {
+        return Promise.resolve({ id });
+      }
+
+      const slug = generateTagSlug(name, taken);
+      taken.add(slug);
+
+      return tx.tag.upsert({
+        where: { name },
+        create: { name, slug },
+        update: {},
+        select: { id: true },
+      });
+    }),
+  );
+}
+
 function createRecipeInDb(data: CreateRecipeInDbInput) {
   return prisma.$transaction(async (tx) => {
     const recipe = await tx.recipe.create({
@@ -170,12 +226,7 @@ function createRecipeInDb(data: CreateRecipeInDbInput) {
         instructions: {
           create: data.instructions.map((instruction) => ({ ...instruction })),
         },
-        tags: {
-          connectOrCreate: (data.tagNames ?? []).map((name) => ({
-            where: { slug: generateTagSlug(name) },
-            create: { name, slug: generateTagSlug(name) },
-          })),
-        },
+        tags: { connect: await resolveTags(tx, data.tagNames ?? []) },
       },
       include: recipeRelations,
     });
@@ -233,7 +284,7 @@ export async function saveRecipe(
       saveKey,
       createdById: author?.id ?? null,
       totalTime,
-      tagNames: [...new Set(data.tags?.map((tag) => tag.trim()).filter(Boolean))],
+      tagNames: data.tags,
       ingredients: data.ingredients.map((ingredient, sortOrder) => ({ ...ingredient, sortOrder })),
       instructions: data.instructions.map((instruction, sortOrder) => ({
         ...instruction,
@@ -357,21 +408,7 @@ export async function updateRecipeAs(
           }
         }
 
-        const tagConnections = input.tags
-          ? await Promise.all(
-              input.tags.map(async (tagName) => {
-                const tagSlug = generateTagSlug(tagName);
-
-                const tag = await tx.tag.upsert({
-                  where: { slug: tagSlug },
-                  create: { name: tagName, slug: tagSlug },
-                  update: {},
-                });
-
-                return { id: tag.id };
-              }),
-            )
-          : [];
+        const tagConnections = input.tags ? await resolveTags(tx, input.tags) : [];
 
         if (input.ingredients) {
           await tx.ingredient.deleteMany({ where: { recipeId: id } });
