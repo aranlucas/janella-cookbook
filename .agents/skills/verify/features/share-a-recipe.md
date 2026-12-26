@@ -28,18 +28,22 @@ Preconditions: Doctor passed.
 
    ```sh
    T=$(date +%s); act fill "getByLabel('Recipe Title')" "Verify <b>pie</b> & \"quotes\" $T"
-   fill_in 'Ingredient 1 name' "cardamom$T"; act fill "getByLabel('Step 1 text')" 'Toast gently.'; press_button 'Save recipe'
+   fill_in 'Ingredient 1 name' "cardamom$T"; act fill "getByLabel('Step 1 text')" 'Toast gently.'
+   fill_in 'Tags (comma-separated)' '豆腐, 寿司'; press_button 'Save recipe'
    shows 'Shared by' && shows "Verify <b>pie</b> & \"quotes\" $T" && address "/recipe/verify-pie-and-quotes-$T"
    equal 'saved rows' "$(row "select count(*), min(u.name) from \"Recipe\" r join \"user\" u on u.id = r.\"createdById\" where slug = 'verify-pie-and-quotes-$T'")" '1|Ana Tester'
+   shows '豆腐' && shows '寿司'
    act screenshot --filename=recipe.png; stayed_local
    ```
 
-3. Edit it. The change is on the page and in the database, and the address stays.
+3. Edit it. Both tags survive the edit. Follow one tag to find the recipe, then return.
 
    ```sh
    press_button 'Edit recipe' && shows 'Edit Recipe' && act fill "getByLabel('Step 1 text')" 'Toast until golden.' && press_button 'Update Recipe'
    shows 'Toast until golden.' && hides 'Toast gently.' && address "/recipe/verify-pie-and-quotes-$T"
    equal 'saved step' "$(row "select i.text from \"Instruction\" i join \"Recipe\" r on r.id = i.\"recipeId\" where slug = 'verify-pie-and-quotes-$T'")" 'Toast until golden.'
+   shows '豆腐' && act click "getByRole('link', { name: '寿司', exact: true })" && shows '1 recipe' && shows "Verify <b>pie</b> & \"quotes\" $T"
+   visit "/recipe/verify-pie-and-quotes-$T"
    ```
 
 4. Delete it. The row is gone, and so is the page.
