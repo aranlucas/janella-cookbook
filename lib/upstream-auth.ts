@@ -110,3 +110,13 @@ export function sharedAuthOptions(clientId: string, clientSecret: string) {
     ],
   };
 }
+
+export function cookbookBaseUrl(configured: string) {
+  const hosts = ["janella-cookbook.vercel.app", "cookbook.lucasarango.space"];
+
+  if (hosts.includes(new URL(configured).host)) {
+    return { allowedHosts: hosts, protocol: "https" as const };
+  }
+
+  return configured;
+}

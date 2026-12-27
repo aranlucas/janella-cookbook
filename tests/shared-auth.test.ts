@@ -4,7 +4,7 @@ import { expect, test, vi, afterEach } from "vitest";
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { generateKeyPair, exportJWK, SignJWT } from "jose";
-import { sharedAuthOptions } from "@/lib/upstream-auth";
+import { cookbookBaseUrl, sharedAuthOptions } from "@/lib/upstream-auth";
 
 const issuer = "https://auth.aranlucas.workers.dev/api/auth";
 const origin = "https://janella-cookbook.vercel.app";
@@ -12,7 +12,7 @@ const rsa = await generateKeyPair("RS256");
 
 afterEach(() => vi.unstubAllGlobals());
 
-async function runCallback(scenario: string) {
+async function runCallback(scenario: string, browserOrigin = origin) {
   const alg = ["RS384", "ES256"].includes(scenario) ? scenario : "RS256";
   const keys = alg === "RS256" ? rsa : await generateKeyPair(alg);
   const jwk = await exportJWK(keys.publicKey);
@@ -112,15 +112,19 @@ async function runCallback(scenario: string) {
   const createAuth = () =>
     betterAuth({
       ...sharedAuthOptions("client", "secret"),
-      baseURL: origin,
+      baseURL: cookbookBaseUrl(origin),
       secret: "a-local-test-only-secret-of-adequate-length",
       database: memoryAdapter(db),
     });
 
   const res = await createAuth().handler(
-    new Request(origin + "/api/auth/sign-in/social", {
+    new Request(browserOrigin + "/api/auth/sign-in/social", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Origin: origin },
+      headers: {
+        "Content-Type": "application/json",
+        Origin: browserOrigin,
+        Host: new URL(browserOrigin).host,
+      },
       body: JSON.stringify({ provider: "sidequest", callbackURL: "/favorites" }),
     }),
   );
@@ -130,7 +134,7 @@ async function runCallback(scenario: string) {
   }
 
   const url = new URL(z.object({ url: z.url() }).parse(await res.json()).url);
-  const callback = origin + "/api/auth/callback/sidequest";
+  const callback = browserOrigin + "/api/auth/callback/sidequest";
   expect(url.searchParams.get("redirect_uri")).toBe(callback);
   expect(url.searchParams.get("code_challenge_method")).toBe("S256");
   nonce = url.searchParams.get("nonce") ?? "";
@@ -139,6 +143,7 @@ async function runCallback(scenario: string) {
   const result = await createAuth().handler(
     new Request(callback + "?code=test&state=" + url.searchParams.get("state"), {
       headers: {
+        Host: new URL(browserOrigin).host,
         cookie: res.headers
           .getSetCookie()
           .map((c) => c.split(";")[0])
@@ -209,4 +214,10 @@ test("missing email uses an unverified placeholder", async () => {
   expect(db.user).toMatchObject([
     { email: "subject@users.sidequest.invalid", emailVerified: false, name: "Test" },
   ]);
+});
+
+test("a cook who starts on the custom host gets the callback and session there", async () => {
+  const { result, db } = await runCallback("valid", "https://cookbook.lucasarango.space");
+  expect(result.headers.get("location")).toContain("/favorites");
+  expect(db.session).toHaveLength(1);
 });
