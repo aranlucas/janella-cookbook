@@ -41,7 +41,7 @@ describe("ZeroRouter integration", () => {
 
     expect(result.text).toBe("Hello");
     const [url, request] = fetchMock.mock.calls[0];
-    expect(url).toBe("https://zerorouter.fly.dev/v1/chat/completions");
+    expect(url).toBe("https://router.lucasarango.space/v1/chat/completions");
     expect(new Headers(request?.headers).get("authorization")).toBe("Bearer test-cookbook-key");
     expect(new Headers(request?.headers).has("x-zerorouter-omit-trace")).toBe(false);
 
