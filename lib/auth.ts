@@ -1,4 +1,4 @@
-import { sharedAuthOptions } from "./upstream-auth";
+import { cookbookBaseUrl, sharedAuthOptions } from "./upstream-auth";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
@@ -12,13 +12,13 @@ const DEVELOPMENT_SECRET = "janella-cookbook-development-secret-not-for-producti
 const LOCAL_HOSTS = ["localhost", "localhost:*", "127.0.0.1:*", "*.localhost", "*.localhost:*"];
 
 /**
- * The origins sign-in is served from. An explicit BETTER_AUTH_URL wins. Otherwise each request
+ * The origins sign-in is served from. Keep both registered production callbacks on the initiating host. Otherwise each request
  * must arrive on a host this deployment is known by (Vercel gives every deployment several),
  * and only a deployment with no known host accepts localhost.
  */
 function resolveBaseUrl(): BetterAuthOptions["baseURL"] {
   if (env.BETTER_AUTH_URL) {
-    return env.BETTER_AUTH_URL;
+    return cookbookBaseUrl(env.BETTER_AUTH_URL);
   }
 
   const deploymentHosts = [
