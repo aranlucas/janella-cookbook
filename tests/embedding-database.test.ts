@@ -5,7 +5,7 @@ import { Client } from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { persistRecipeEmbedding } from "@/lib/embedding-index";
-import { hybridSearch, semanticSearch } from "@/lib/search";
+import { hybridSearch } from "@/lib/search";
 import { clearQueryEmbeddingCache } from "@/lib/query-embedding";
 import { reindexRecipeEmbeddings } from "@/lib/reindex-embeddings";
 
@@ -69,17 +69,41 @@ describe("versioned embedding database", () => {
     await prisma.$disconnect();
   });
 
+  // Neither recipe contains "stew". A matching vector control makes a
+  // silent keyword fallback or failure to evaluate the other row observable.
+  async function addIndexedControl() {
+    const control = await prisma.recipe.create({
+      data: {
+        title: "Rice",
+        slug: randomUUID(),
+        cuisine,
+        sourceType: "MANUAL",
+        searchText: "rice",
+      },
+    });
+
+    await persistRecipeEmbedding(control.id, vector, "rice");
+
+    return control.id;
+  }
+
+  async function vectorMatchIds() {
+    const page = (await hybridSearch("stew", { cuisine: [cuisine] }))._unsafeUnwrap();
+    expect(page.total).toBe(page.results.length);
+
+    return page.results.map(({ recipe }) => recipe.id).toSorted();
+  }
+
   test("never searches unversioned legacy vectors or another model's 768-dimensional vectors", async () => {
     await prisma.$executeRaw`UPDATE "Recipe" SET embedding = ${`[${legacy.join(",")}]`}::vector WHERE id = ${recipeId}`;
     await prisma.$executeRaw`
       INSERT INTO "RecipeEmbedding" ("recipeId", space, "searchText", embedding)
       VALUES (${recipeId}, 'embeddinggemma-300m:v1', 'tomato toast', ${`[${legacy.join(",")}]`}::vector)
     `;
-    expect((await semanticSearch("tomato", { cuisine: [cuisine] }))._unsafeUnwrap().total).toBe(0);
+    const controlId = await addIndexedControl();
+    expect(await vectorMatchIds()).toEqual([controlId]);
     await persistRecipeEmbedding(recipeId, vector, "tomato toast");
-    const result = (await semanticSearch("tomato", { cuisine: [cuisine] }))._unsafeUnwrap();
-    expect(result.total).toBe(1);
-    expect(result.results[0].recipe.id).toBe(recipeId);
+    expect(await vectorMatchIds()).toEqual([controlId, recipeId].toSorted());
 
     const oldRows = await prisma.$queryRaw<VectorDimensions[]>`
       SELECT vector_dims(embedding) AS dimensions FROM "Recipe" WHERE id = ${recipeId}
@@ -92,9 +116,10 @@ describe("versioned embedding database", () => {
     await persistRecipeEmbedding(recipeId, vector, "tomato toast");
     await prisma.recipe.update({ where: { id: recipeId }, data: { searchText: "potato soup" } });
     expect(await persistRecipeEmbedding(recipeId, vector, "tomato toast")).toBe(0);
-    expect((await semanticSearch("tomato", { cuisine: [cuisine] }))._unsafeUnwrap().total).toBe(0);
+    const controlId = await addIndexedControl();
+    expect(await vectorMatchIds()).toEqual([controlId]);
     await persistRecipeEmbedding(recipeId, vector, "potato soup");
-    expect((await semanticSearch("potato", { cuisine: [cuisine] }))._unsafeUnwrap().total).toBe(1);
+    expect(await vectorMatchIds()).toEqual([controlId, recipeId].toSorted());
   });
 
   test("an old writer blocked by a concurrent edit cannot overwrite the newer embedding", async () => {
@@ -249,24 +274,20 @@ describe("versioned embedding database", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  test("semantic counts include every match on a limited page and past the last page", async () => {
-    const second = await prisma.recipe.create({
-      data: {
-        title: "Tomato soup",
-        slug: randomUUID(),
-        cuisine,
-        sourceType: "MANUAL",
-        searchText: "tomato soup",
-      },
-    });
-
+  test("vector-only pages keep the full count even past the last match", async () => {
+    const controlId = await addIndexedControl();
     await persistRecipeEmbedding(recipeId, vector, "tomato toast");
-    await persistRecipeEmbedding(second.id, vector, "tomato soup");
     const filters = { cuisine: [cuisine] };
-    const first = (await semanticSearch("tomato", filters, 1, 0))._unsafeUnwrap();
+    const first = (await hybridSearch("stew", filters, 1, 0))._unsafeUnwrap();
+    const second = (await hybridSearch("stew", filters, 1, 1))._unsafeUnwrap();
     expect(first.results).toHaveLength(1);
+    expect(second.results).toHaveLength(1);
     expect(first.total).toBe(2);
-    const pastEnd = (await semanticSearch("tomato", filters, 1, 2))._unsafeUnwrap();
+    expect(second.total).toBe(2);
+    expect([first.results[0].recipe.id, second.results[0].recipe.id].toSorted()).toEqual(
+      [recipeId, controlId].toSorted(),
+    );
+    const pastEnd = (await hybridSearch("stew", filters, 1, 2))._unsafeUnwrap();
     expect(pastEnd).toEqual({ results: [], total: 2 });
   });
 
@@ -296,6 +317,6 @@ describe("versioned embedding database", () => {
     expect(calls).toBeGreaterThan(0);
     await reindexRecipeEmbeddings(10000, true);
     expect(fetch).toHaveBeenCalledTimes(calls);
-    expect((await semanticSearch("tomato", { cuisine: [cuisine] }))._unsafeUnwrap().total).toBe(1);
+    expect(await vectorMatchIds()).toEqual([recipeId]);
   });
 });

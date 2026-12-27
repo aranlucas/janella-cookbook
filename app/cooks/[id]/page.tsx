@@ -1,5 +1,5 @@
 import { RecipeListError } from "@/components/recipe/recipe-list-error";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { BookOpen } from "lucide-react";
 import { AppLayout } from "@/components/layout/app-layout";
@@ -8,7 +8,7 @@ import { MemberAvatar } from "@/components/member/member-avatar";
 import { PaginationControls } from "@/components/recipe/pagination-controls";
 import { RecipeGrid } from "@/components/recipe/recipe-grid";
 import { createPageMetadata } from "@/lib/metadata";
-import { prisma } from "@/lib/prisma";
+import { prisma, withDatabaseRetry } from "@/lib/prisma";
 import { loadRecipeList, recipePageSchema, RECIPES_PER_PAGE } from "@/lib/recipe-browse";
 import { listRecipes } from "@/lib/recipe-queries";
 import { getViewer } from "@/lib/session";
@@ -24,17 +24,14 @@ interface PageProps {
 const joined = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" });
 
 // Only the public profile: a member's email never leaves the server.
-async function getCook(id: string) {
-  try {
-    return await prisma.user.findUnique({
+// A failed read throws to the route boundary. Only a missing member is a 404.
+function getCook(id: string) {
+  return withDatabaseRetry(() =>
+    prisma.user.findUnique({
       where: { id },
       select: { id: true, name: true, createdAt: true },
-    });
-  } catch (error) {
-    console.error("Error fetching cook:", error);
-
-    return null;
-  }
+    }),
+  );
 }
 
 function getCookRecipes(cookId: string, page: number) {
@@ -83,6 +80,14 @@ export default async function CookPage({ params, searchParams }: PageProps) {
   }
 
   const { recipes, total } = result;
+
+  // A stale or typed page number past the end goes to the last page that has recipes.
+  if (recipes.length === 0 && total > 0) {
+    const lastPage = Math.ceil(total / RECIPES_PER_PAGE);
+
+    redirect(lastPage > 1 ? `/cooks/${cook.id}?page=${lastPage}` : `/cooks/${cook.id}`);
+  }
+
   const isSelf = viewer?.id === cook.id;
 
   return (

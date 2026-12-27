@@ -5,13 +5,7 @@
 
 type HapticPattern = "light" | "medium" | "success";
 
-type VibrationPattern = number | readonly number[];
-
-function isVibrationSequence(value: VibrationPattern): value is readonly number[] {
-  return Array.isArray(value);
-}
-
-const patterns: Record<HapticPattern, VibrationPattern> = {
+const patterns: Record<HapticPattern, number | number[]> = {
   light: 10,
   medium: 25,
   success: [50, 50, 50],
@@ -35,33 +29,8 @@ export function haptic(pattern: HapticPattern = "medium"): boolean {
   }
 
   try {
-    const vibrationPattern = patterns[pattern];
-
-    return navigator.vibrate(
-      isVibrationSequence(vibrationPattern) ? [...vibrationPattern] : vibrationPattern,
-    );
+    return navigator.vibrate(patterns[pattern]);
   } catch {
     return false;
   }
-}
-
-/**
- * Light tap feedback - for selections and minor interactions
- */
-export function hapticLight(): boolean {
-  return haptic("light");
-}
-
-/**
- * Medium tap feedback - for button presses
- */
-export function hapticMedium(): boolean {
-  return haptic("medium");
-}
-
-/**
- * Success feedback - for completed actions
- */
-export function hapticSuccess(): boolean {
-  return haptic("success");
 }

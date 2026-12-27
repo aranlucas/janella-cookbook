@@ -1,24 +1,3 @@
-/**
- * GET /api/recipes/[slug] - Get a single recipe by slug
- *
- * This endpoint returns a single recipe with all related data including
- * ingredients, instructions, tags, and images.
- *
- * Path Parameters:
- * - slug: string - The unique slug identifier for the recipe
- *
- * Response:
- * {
- *   success: true,
- *   data: Recipe,
- *   meta: { timestamp, version }
- * }
- *
- * Error Responses:
- * - 404: Recipe not found
- * - 500: Server error
- */
-
 import type { NextRequest } from "next/server";
 import { ok, err, ResultAsync } from "neverthrow";
 import { getRecipeBySlug } from "@/lib/recipe-queries";

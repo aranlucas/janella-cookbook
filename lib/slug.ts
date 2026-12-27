@@ -7,14 +7,15 @@ import { AppError } from "./errors";
 // slugify spells "<" and ">" out as "less" and "greater", so a tag in a title would read "lessbgreater".
 const MARKUP = /<\/?[a-z][^<>]*>|[<>]/gi;
 
+const toSlug = (text: string) => slugify(text, { lower: true, strict: true, trim: true });
+
 /** A saved recipe keeps its slug, so a change here only affects new recipes and changed titles. */
 export function generateUniqueSlug(
   title: string,
   existingId?: string,
 ): ResultAsync<string, AppError> {
   // A title without a Latin letter or digit has an empty slug, and /recipe/ is no page.
-  const baseSlug =
-    slugify(title.replaceAll(MARKUP, " "), { lower: true, strict: true, trim: true }) || "recipe";
+  const baseSlug = toSlug(title.replaceAll(MARKUP, " ")) || "recipe";
 
   const findAvailable = async (slug: string, counter: number): Promise<string> => {
     const existing = await prisma.recipe.findUnique({
@@ -46,7 +47,7 @@ export function generateUniqueSlug(
 }
 
 export function generateTagSlug(name: string, taken?: ReadonlySet<string>): string {
-  const slug = slugify(name, { lower: true, strict: true, trim: true });
+  const slug = toSlug(name);
 
   if (slug && slug.length <= 100 && !taken?.has(slug)) {
     return slug;

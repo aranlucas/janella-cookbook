@@ -81,7 +81,6 @@ export default async function RecipePage({ params }: PageProps) {
       {/* Breadcrumbs and management actions */}
       <div className="no-print container flex items-center justify-between gap-4 pbs-4">
         <BreadcrumbNav
-          container={false}
           items={[
             { label: "Home", href: "/" },
             { label: "Recipes", href: "/" },

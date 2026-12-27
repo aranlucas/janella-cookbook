@@ -4,6 +4,7 @@ import { ok, err, ResultAsync, type Result } from "neverthrow";
 import { z } from "zod";
 import { RecipeParseError, ExternalApiError, type AppError } from "./errors";
 import { cleanText } from "./imports/text";
+import { YOUTUBE_HOSTS } from "./validations";
 
 export type TranscriptResult = {
   readonly text: string;
@@ -35,11 +36,6 @@ const transcriptDataSchema = z.object({
     .optional(),
 });
 
-export interface YouTubeVideoMetadata {
-  thumbnailUrl: string;
-  videoUrl: string;
-}
-
 /**
  * Extract YouTube video ID from various URL formats.
  * Returns Result instead of throwing.
@@ -53,7 +49,7 @@ export function extractYouTubeVideoId(url: string): Result<string, RecipeParseEr
     if (["http:", "https:"].includes(parsedUrl.protocol)) {
       if (parsedUrl.hostname === "youtu.be") {
         videoId = parsedUrl.pathname.slice(1);
-      } else if (["www.youtube.com", "youtube.com", "m.youtube.com"].includes(parsedUrl.hostname)) {
+      } else if (YOUTUBE_HOSTS.includes(parsedUrl.hostname)) {
         videoId =
           parsedUrl.pathname === "/watch"
             ? parsedUrl.searchParams.get("v")
@@ -87,9 +83,6 @@ export function getYouTubeTranscript(videoId: string): ResultAsync<TranscriptRes
   );
 }
 
-/**
- * Internal implementation that uses throw/catch for complex fallback logic.
- */
 async function getYouTubeTranscriptImpl(videoId: string): Promise<TranscriptResult> {
   let videoDescription: string | undefined;
   let videoTitle: string | undefined;
@@ -110,10 +103,6 @@ async function getYouTubeTranscriptImpl(videoId: string): Promise<TranscriptResu
 
     const transcriptData = await info.getTranscript();
 
-    if (!transcriptData) {
-      throw new ExternalApiError("YouTube", "No transcript available");
-    }
-
     const parsedTranscriptData = transcriptDataSchema.safeParse(transcriptData);
 
     const segments = parsedTranscriptData.success
@@ -124,7 +113,6 @@ async function getYouTubeTranscriptImpl(videoId: string): Promise<TranscriptResu
       throw new ExternalApiError("YouTube", "No transcript segments found");
     }
 
-    // Combine all transcript segments into a single text
     const text = segments
       .map((segment) => segment?.snippet?.runs?.map((run) => run?.text ?? "").join("") ?? "")
       .filter((segmentText) => segmentText.trim().length > 0)
@@ -143,7 +131,6 @@ async function getYouTubeTranscriptImpl(videoId: string): Promise<TranscriptResu
   } catch (primaryError) {
     console.warn("YouTube transcript unavailable, trying fallback");
 
-    // Fallback to youtube-transcript library
     try {
       const transcript = await YoutubeTranscript.fetchTranscript(videoId);
 
@@ -167,14 +154,12 @@ async function getYouTubeTranscriptImpl(videoId: string): Promise<TranscriptResu
         };
       }
 
-      // Both methods failed and no usable description, select a safe message
       const primaryMsg =
         primaryError instanceof Error ? primaryError.message : String(primaryError);
 
       const fallbackMsg =
         fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
 
-      // Handle specific error cases
       if (
         primaryMsg.includes("Transcript is disabled") ||
         fallbackMsg.includes("Transcript is disabled")
@@ -197,22 +182,10 @@ async function getYouTubeTranscriptImpl(videoId: string): Promise<TranscriptResu
         );
       }
 
-      // Generic error
       throw new ExternalApiError(
         "YouTube",
         "Could not read the transcript or find a usable video description. Try another video or paste the recipe text.",
       );
     }
   }
-}
-
-/**
- * Get YouTube video metadata
- * Returns video title and thumbnail URL
- */
-export function getYouTubeVideoMetadata(videoId: string): YouTubeVideoMetadata {
-  return {
-    thumbnailUrl: `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`,
-    videoUrl: `https://www.youtube.com/watch?v=${videoId}`,
-  };
 }

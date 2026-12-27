@@ -31,17 +31,11 @@ function toAbsoluteUrl(value: string): string {
 }
 
 function normalizeSiteUrl(url: string): string {
-  const trimmed = url.trim();
-
-  if (!trimmed) {
-    return "http://localhost:3000";
+  if (/^https?:\/\//i.test(url)) {
+    return url;
   }
 
-  if (/^https?:\/\//i.test(trimmed)) {
-    return trimmed;
-  }
-
-  return `https://${trimmed}`;
+  return `https://${url}`;
 }
 
 function getSiteUrl(): string {

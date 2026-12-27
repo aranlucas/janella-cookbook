@@ -69,13 +69,13 @@ export function SessionProvider({ children }: SessionProviderProps) {
 
   const value = useMemo<SessionContextValue>(
     () => ({
-      shoppingList: state.shoppingList,
-      addToShoppingList,
-      removeFromShoppingList,
-      toggleShoppingItem,
-      clearShoppingList,
-      clearCheckedItems,
-      shoppingListCount: state.shoppingList.filter((i) => !i.checked).length,
+      items: state.shoppingList,
+      add: addToShoppingList,
+      remove: removeFromShoppingList,
+      toggle: toggleShoppingItem,
+      clear: clearShoppingList,
+      clearChecked: clearCheckedItems,
+      count: state.shoppingList.filter((i) => !i.checked).length,
     }),
     [
       state.shoppingList,

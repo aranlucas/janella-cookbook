@@ -1,12 +1,10 @@
 "use client";
 
 import type { FileUIPart, SourceDocumentUIPart } from "ai";
-import type { ComponentProps, HTMLAttributes, ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import type { ComponentProps, HTMLAttributes } from "react";
 import NextImage from "next/image";
 
 import { Button } from "@/components/ui/button";
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { cn } from "@/lib/utils";
 import {
   FileTextIcon,
@@ -34,8 +32,6 @@ export type AttachmentMediaCategory =
   | "document"
   | "source"
   | "unknown";
-
-export type AttachmentVariant = "grid" | "inline" | "list";
 
 const mediaCategoryIcons: Record<AttachmentMediaCategory, typeof ImageIcon> = {
   audio: Music2Icon,
@@ -76,52 +72,25 @@ const getMediaCategory = (data: AttachmentData): AttachmentMediaCategory => {
   return "unknown";
 };
 
-const getAttachmentLabel = (data: AttachmentData): string => {
-  if (data.type === "source-document") {
-    return (data.title || data.filename) ?? "Source";
-  }
-
-  const category = getMediaCategory(data);
-
-  return data.filename ?? (category === "image" ? "Image" : "Attachment");
-};
-
-const renderAttachmentImage = (url: string, filename: string | undefined, isGrid: boolean) =>
-  isGrid ? (
-    <NextImage
-      alt={filename ?? "Image"}
-      className="size-full object-cover"
-      height={96}
-      unoptimized
-      src={url}
-      width={96}
-    />
-  ) : (
-    <NextImage
-      alt={filename ?? "Image"}
-      className="size-full rounded object-cover"
-      height={20}
-      unoptimized
-      src={url}
-      width={20}
-    />
-  );
+const renderAttachmentImage = (url: string, filename: string | undefined) => (
+  <NextImage
+    alt={filename ?? "Image"}
+    className="size-full rounded object-cover"
+    height={20}
+    unoptimized
+    src={url}
+    width={20}
+  />
+);
 
 // ============================================================================
 // Contexts
 // ============================================================================
 
-interface AttachmentsContextValue {
-  variant: AttachmentVariant;
-}
-
-const AttachmentsContext = createContext<AttachmentsContextValue | null>(null);
-
 interface AttachmentContextValue {
   data: AttachmentData;
   mediaCategory: AttachmentMediaCategory;
   onRemove?: () => void;
-  variant: AttachmentVariant;
 }
 
 const AttachmentContext = createContext<AttachmentContextValue | null>(null);
@@ -129,8 +98,6 @@ const AttachmentContext = createContext<AttachmentContextValue | null>(null);
 // ============================================================================
 // Hooks
 // ============================================================================
-
-const useAttachmentsContext = () => useContext(AttachmentsContext) ?? { variant: "grid" as const };
 
 const useAttachmentContext = () => {
   const ctx = useContext(AttachmentContext);
@@ -146,34 +113,13 @@ const useAttachmentContext = () => {
 // Attachments - Container
 // ============================================================================
 
-export type AttachmentsProps = HTMLAttributes<HTMLDivElement> & {
-  readonly variant?: AttachmentVariant;
-};
+export type AttachmentsProps = HTMLAttributes<HTMLDivElement>;
 
-export const Attachments = ({
-  variant = "grid",
-  className,
-  children,
-  ...props
-}: AttachmentsProps) => {
-  const contextValue = useMemo(() => ({ variant }), [variant]);
-
-  return (
-    <AttachmentsContext.Provider value={contextValue}>
-      <div
-        className={cn(
-          "flex items-start",
-          variant === "list" ? "flex-col gap-2" : "flex-wrap gap-2",
-          variant === "grid" && "ms-auto w-fit",
-          className,
-        )}
-        {...props}
-      >
-        {children}
-      </div>
-    </AttachmentsContext.Provider>
-  );
-};
+export const Attachments = ({ className, children, ...props }: AttachmentsProps) => (
+  <div className={cn("flex flex-wrap items-start gap-2", className)} {...props}>
+    {children}
+  </div>
+);
 
 // ============================================================================
 // Attachment - Item
@@ -185,12 +131,11 @@ export type AttachmentProps = HTMLAttributes<HTMLDivElement> & {
 };
 
 export const Attachment = ({ data, onRemove, className, children, ...props }: AttachmentProps) => {
-  const { variant } = useAttachmentsContext();
   const mediaCategory = getMediaCategory(data);
 
   const contextValue = useMemo<AttachmentContextValue>(
-    () => ({ data, mediaCategory, onRemove, variant }),
-    [data, mediaCategory, onRemove, variant],
+    () => ({ data, mediaCategory, onRemove }),
+    [data, mediaCategory, onRemove],
   );
 
   return (
@@ -198,17 +143,10 @@ export const Attachment = ({ data, onRemove, className, children, ...props }: At
       <div
         className={cn(
           "group relative",
-          variant === "grid" && "size-24 overflow-hidden rounded-lg",
-          variant === "inline" && [
-            "flex h-8 cursor-pointer items-center gap-1.5 select-none",
-            "rounded-md border border-border px-1.5",
-            "text-sm font-medium transition-all",
-            "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
-          ],
-          variant === "list" && [
-            "flex w-full items-center gap-3 rounded-lg border p-3",
-            "hover:bg-accent/50",
-          ],
+          "flex h-8 cursor-pointer items-center gap-1.5 select-none",
+          "rounded-md border border-border px-1.5",
+          "text-sm font-medium transition-all",
+          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
           className,
         )}
         {...props}
@@ -223,26 +161,14 @@ export const Attachment = ({ data, onRemove, className, children, ...props }: At
 // AttachmentPreview - Media preview
 // ============================================================================
 
-export type AttachmentPreviewProps = HTMLAttributes<HTMLDivElement> & {
-  readonly fallbackIcon?: ReactNode;
-};
+export type AttachmentPreviewProps = HTMLAttributes<HTMLDivElement>;
 
-export const AttachmentPreview = ({
-  fallbackIcon,
-  className,
-  ...props
-}: AttachmentPreviewProps) => {
-  const { data, mediaCategory, variant } = useAttachmentContext();
-
-  const iconSize = variant === "inline" ? "size-3" : "size-4";
-
-  const renderIcon = (Icon: LucideIcon) => (
-    <Icon className={cn(iconSize, "text-muted-foreground")} />
-  );
+export const AttachmentPreview = ({ className, ...props }: AttachmentPreviewProps) => {
+  const { data, mediaCategory } = useAttachmentContext();
 
   const renderContent = () => {
     if (mediaCategory === "image" && data.type === "file" && data.url) {
-      return renderAttachmentImage(data.url, data.filename, variant === "grid");
+      return renderAttachmentImage(data.url, data.filename);
     }
 
     if (mediaCategory === "video" && data.type === "file" && data.url) {
@@ -251,51 +177,18 @@ export const AttachmentPreview = ({
 
     const Icon = mediaCategoryIcons[mediaCategory];
 
-    return fallbackIcon ?? renderIcon(Icon);
+    return <Icon className="size-3 text-muted-foreground" />;
   };
 
   return (
     <div
       className={cn(
-        "flex shrink-0 items-center justify-center overflow-hidden",
-        variant === "grid" && "size-full bg-muted",
-        variant === "inline" && "size-5 rounded bg-background",
-        variant === "list" && "size-12 rounded bg-muted",
+        "flex size-5 shrink-0 items-center justify-center overflow-hidden rounded bg-background",
         className,
       )}
       {...props}
     >
       {renderContent()}
-    </div>
-  );
-};
-
-// ============================================================================
-// AttachmentInfo - Name and type display
-// ============================================================================
-
-export type AttachmentInfoProps = HTMLAttributes<HTMLDivElement> & {
-  readonly showMediaType?: boolean;
-};
-
-export const AttachmentInfo = ({
-  showMediaType = false,
-  className,
-  ...props
-}: AttachmentInfoProps) => {
-  const { data, variant } = useAttachmentContext();
-  const label = getAttachmentLabel(data);
-
-  if (variant === "grid") {
-    return null;
-  }
-
-  return (
-    <div className={cn("min-w-0 flex-1", className)} {...props}>
-      <span className="block truncate">{label}</span>
-      {showMediaType && data.mediaType && (
-        <span className="block truncate text-xs text-muted-foreground">{data.mediaType}</span>
-      )}
     </div>
   );
 };
@@ -314,7 +207,7 @@ export const AttachmentRemove = ({
   children,
   ...props
 }: AttachmentRemoveProps) => {
-  const { onRemove, variant } = useAttachmentContext();
+  const { onRemove } = useAttachmentContext();
 
   const handleClick = useCallback(
     (e: React.MouseEvent) => {
@@ -332,19 +225,9 @@ export const AttachmentRemove = ({
     <Button
       aria-label={label}
       className={cn(
-        variant === "grid" && [
-          "absolute inset-e-2 inset-bs-2 size-6 rounded-full p-0",
-          "bg-background/80 backdrop-blur-sm",
-          "opacity-0 transition-opacity group-hover:opacity-100",
-          "hover:bg-background",
-          "[&>svg]:size-3",
-        ],
-        variant === "inline" && [
-          "size-5 rounded p-0",
-          "opacity-0 transition-opacity group-hover:opacity-100",
-          "[&>svg]:size-2.5",
-        ],
-        variant === "list" && ["size-8 shrink-0 rounded p-0", "[&>svg]:size-4"],
+        "size-5 rounded p-0",
+        "opacity-0 transition-opacity group-hover:opacity-100",
+        "[&>svg]:size-2.5",
         className,
       )}
       onClick={handleClick}
@@ -357,83 +240,3 @@ export const AttachmentRemove = ({
     </Button>
   );
 };
-
-// ============================================================================
-// AttachmentHoverCard - Hover preview
-// ============================================================================
-
-interface AttachmentHoverCardDelayConfig {
-  readonly openDelay: number;
-  readonly closeDelay: number;
-}
-
-const AttachmentHoverCardDelayContext = createContext<AttachmentHoverCardDelayConfig>({
-  openDelay: 0,
-  closeDelay: 0,
-});
-
-export type AttachmentHoverCardProps = ComponentProps<typeof HoverCard> & {
-  readonly openDelay?: number;
-  readonly closeDelay?: number;
-};
-
-export const AttachmentHoverCard = ({
-  openDelay = 0,
-  closeDelay = 0,
-  ...props
-}: AttachmentHoverCardProps) => {
-  const delays = useMemo(() => ({ openDelay, closeDelay }), [openDelay, closeDelay]);
-
-  return (
-    <AttachmentHoverCardDelayContext.Provider value={delays}>
-      <HoverCard {...props} />
-    </AttachmentHoverCardDelayContext.Provider>
-  );
-};
-
-export type AttachmentHoverCardTriggerProps = ComponentProps<typeof HoverCardTrigger> & {
-  readonly openDelay?: number;
-  readonly closeDelay?: number;
-};
-
-export const AttachmentHoverCardTrigger = (props: AttachmentHoverCardTriggerProps) => {
-  const delays = useContext(AttachmentHoverCardDelayContext);
-  const { openDelay, closeDelay, ...rest } = props;
-
-  return (
-    <HoverCardTrigger
-      closeDelay={closeDelay ?? delays.closeDelay}
-      delay={openDelay ?? delays.openDelay}
-      {...rest}
-    />
-  );
-};
-
-export type AttachmentHoverCardContentProps = ComponentProps<typeof HoverCardContent>;
-
-export const AttachmentHoverCardContent = ({
-  align = "start",
-  className,
-  ...props
-}: AttachmentHoverCardContentProps) => (
-  <HoverCardContent align={align} className={cn("w-auto p-2", className)} {...props} />
-);
-
-// ============================================================================
-// AttachmentEmpty - Empty state
-// ============================================================================
-
-export type AttachmentEmptyProps = HTMLAttributes<HTMLDivElement>;
-
-export const AttachmentEmpty = ({
-  className,
-  children,
-  ...props
-}: HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn("flex items-center justify-center p-4 text-sm text-muted-foreground", className)}
-    {...props}
-  >
-    {children ?? "No attachments"}
-  </div>
-);

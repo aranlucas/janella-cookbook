@@ -1,16 +1,29 @@
+import { AMOUNT as NUMBER } from "@/lib/scale-recipe";
 import type { IngredientInput } from "@/types/recipe";
 
-const NUMBER = String.raw`(?:\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?\s*[½⅓⅔¼¾⅛⅜⅝⅞]?|[½⅓⅔¼¾⅛⅜⅝⅞])`;
+// The amount pattern is shared with the scaler so every form the importer saves can be scaled.
 
 /** "1 1/2 cups flour, sifted" → quantity, optional "(14 oz)" size, unit, rest. */
 const LINE = new RegExp(
-  String.raw`^(${NUMBER}(?:\s*(?:-|–|to)\s*${NUMBER})?)\s*(\([^()]+\)\s*)?` +
+  String.raw`^(${NUMBER}(?:\s*(?:-|–|—|to)\s*${NUMBER})?)\s*(\([^()]+\)\s*)?` +
     String.raw`(?:((?:fl\.?\s*)?(?:oz|ounces?|cups?|c|tbsps?|tbs|tbl|tablespoons?|t|tsps?|teaspoons?|lbs?|pounds?|g|grams?|kg|kilograms?|mg|ml|millilit(?:er|re)s?|l|lit(?:er|re)s?|cl|dl|pints?|pt|quarts?|qt|gallons?|gal|cloves?|cans?|jars?|bottles?|bags?|box(?:es)?|packages?|pkg|packets?|envelopes?|sticks?|slices?|sheets?|sprigs?|stalks?|heads?|bunch(?:es)?|handfuls?|pinch(?:es)?|dash(?:es)?|drops?))\.?(?:\s+of)?(?=\s|$)\s*)?(.+)$`,
   "i",
 );
 
+/** Adjectives that can start an ingredient name: "boneless, skinless chicken" is one name. */
+const LEADING_ADJECTIVES =
+  /^((?:boneless|skinless|bone-in|skin-on|fresh|frozen|large|medium|small|ripe|raw|dried|lean|whole|unsalted|salted|low-sodium|extra-virgin)(?:\s+(?:boneless|skinless|fresh|frozen|large|medium|small|ripe|raw|dried|lean|whole))*),\s+(?=\S)/i;
+
 /** Split "name, notes" at the first top-level comma, or a trailing "(notes)". */
-function splitNotes(text: string): Pick<IngredientInput, "name" | "notes"> {
+function splitNotes(input: string): Pick<IngredientInput, "name" | "notes"> {
+  let text = input;
+
+  // Join a leading adjective list ("boneless, skinless chicken") before looking for notes.
+  for (let next = text.replace(LEADING_ADJECTIVES, "$1 "); next !== text;) {
+    text = next;
+    next = text.replace(LEADING_ADJECTIVES, "$1 ");
+  }
+
   const match =
     text.match(/^((?:[^,(]|\([^)]*\))+?),\s*(.+)$/) ?? text.match(/^(.+?)\s*\(([^()]+)\)$/);
 

@@ -27,8 +27,6 @@ export const instructionSchema = z.object({
 
 export const difficultyValues = ["EASY", "MEDIUM", "HARD", "EXPERT"] as const;
 
-export type DifficultyValue = (typeof difficultyValues)[number];
-
 export const courseValues = [
   "BREAKFAST",
   "LUNCH",
@@ -42,7 +40,17 @@ export const courseValues = [
   "BREAD",
 ] as const;
 
-export type CourseValue = (typeof courseValues)[number];
+export const RECIPE_SORT_FIELDS = [
+  "createdAt",
+  "updatedAt",
+  "title",
+  "prepTime",
+  "cookTime",
+  "totalTime",
+  "rating",
+  "cookCount",
+  "lastCooked",
+] as const;
 
 export const sourceTypeValues = [
   "URL_IMPORT",
@@ -51,8 +59,6 @@ export const sourceTypeValues = [
   "PHOTO",
   "API",
 ] as const;
-
-export type SourceTypeValue = (typeof sourceTypeValues)[number];
 
 export const recipeInputSchema = z.object({
   title: z
@@ -78,9 +84,7 @@ export const recipeInputSchema = z.object({
   instructions: z.array(instructionSchema).min(1, "At least one instruction is required"),
 });
 
-type ParsedRecipeInputSchema = z.infer<typeof recipeInputSchema>;
-
-export type RecipeInputSchema = ParsedRecipeInputSchema;
+export type RecipeInputSchema = z.infer<typeof recipeInputSchema>;
 
 /** MCP tools use the same recipe validation as the app. Array order defines step order. */
 export const mcpAddRecipeSchema = recipeInputSchema.omit({ sourceType: true }).extend({
@@ -117,8 +121,6 @@ export const recipeListSchema = z.object({
 
 export type RecipeListInput = Readonly<z.infer<typeof recipeListSchema>>;
 
-export const mcpListRecipesSchema = recipeListSchema;
-
 /**
  * `/?category=` links carry a lowercased course enum or cuisine value.
  * Resolve them to structured filters so browsing matches category counts.
@@ -153,38 +155,21 @@ export const urlImportSchema = z.object({
     .refine((value) => /^https?:\/\//i.test(value), "Use an HTTP or HTTPS URL"),
 });
 
-export type UrlImportSchema = z.infer<typeof urlImportSchema>;
-
 export const textImportSchema = z.object({
   text: z.string().min(20, "Please enter more recipe text").max(50000, "Text is too long"),
 });
 
-export type TextImportSchema = z.infer<typeof textImportSchema>;
+/** Hosts that serve YouTube videos. Shared with lib/youtube.ts, which can't be imported on the client. */
+export const YOUTUBE_HOSTS = ["www.youtube.com", "youtube.com", "youtu.be", "m.youtube.com"];
 
 export const youtubeImportSchema = z.object({
   url: z
     .string()
     .url("Please enter a valid URL")
-    .refine(
-      (url) => {
-        try {
-          const parsedUrl = new URL(url);
-
-          return (
-            parsedUrl.hostname === "www.youtube.com" ||
-            parsedUrl.hostname === "youtube.com" ||
-            parsedUrl.hostname === "youtu.be" ||
-            parsedUrl.hostname === "m.youtube.com"
-          );
-        } catch {
-          return false;
-        }
-      },
-      { message: "Please enter a valid YouTube URL" },
-    ),
+    .refine((url) => YOUTUBE_HOSTS.includes(URL.parse(url)?.hostname ?? ""), {
+      message: "Please enter a valid YouTube URL",
+    }),
 });
-
-export type YouTubeImportSchema = z.infer<typeof youtubeImportSchema>;
 
 /**
  * Limits for the AI routes. Anyone can search, and invited members can chat or
@@ -218,16 +203,12 @@ export const searchFiltersSchema = z.object({
   isFavorite: z.boolean().optional(),
 });
 
-export type SearchFiltersSchema = z.infer<typeof searchFiltersSchema>;
-
 export const searchRequestSchema = z.object({
   query: z.string().min(1, "Search query is required").max(500),
   filters: searchFiltersSchema.optional(),
   limit: z.number().min(1).max(100).optional(),
   offset: z.number().min(0).optional(),
 });
-
-export type SearchRequestSchema = z.infer<typeof searchRequestSchema>;
 
 const CONVERSATION_TOO_LONG = "This conversation is too long. Reload the page to start a new chat.";
 

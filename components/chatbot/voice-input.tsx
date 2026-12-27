@@ -1,5 +1,6 @@
 "use client";
 
+import { haptic } from "@/lib/haptics";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Mic, MicOff } from "lucide-react";
@@ -8,7 +9,6 @@ import { toast } from "sonner";
 import type {
   SpeechRecognition,
   SpeechRecognitionErrorEvent,
-  SpeechRecognitionEvent,
 } from "@/components/chatbot/speech-recognition";
 import {
   getServerSnapshot,
@@ -19,17 +19,11 @@ import {
 
 interface VoiceInputProps {
   readonly onTranscript: (text: string) => void;
-  readonly onInterimTranscript?: (text: string) => void;
   readonly disabled?: boolean;
   readonly className?: string;
 }
 
-export function VoiceInput({
-  onTranscript,
-  onInterimTranscript,
-  disabled,
-  className,
-}: Readonly<VoiceInputProps>) {
+export function VoiceInput({ onTranscript, disabled, className }: Readonly<VoiceInputProps>) {
   const [isListening, setIsListening] = useState(false);
   const isSupported = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
@@ -46,8 +40,7 @@ export function VoiceInput({
     recognition.interimResults = true;
     recognition.lang = "en-US";
 
-    recognition.onresult = (event: Readonly<SpeechRecognitionEvent>) => {
-      let interimTranscript = "";
+    recognition.onresult = (event) => {
       let finalTranscript = "";
 
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -55,13 +48,7 @@ export function VoiceInput({
 
         if (event.results[i].isFinal) {
           finalTranscript += transcript;
-        } else {
-          interimTranscript += transcript;
         }
-      }
-
-      if (interimTranscript && onInterimTranscript) {
-        onInterimTranscript(interimTranscript);
       }
 
       if (finalTranscript) {
@@ -74,7 +61,14 @@ export function VoiceInput({
       }
     };
 
+    let disposed = false;
+
     recognition.addEventListener("error", (event: Readonly<SpeechRecognitionErrorEvent>) => {
+      // abort() on cleanup fires "aborted"; that is not a failure the user should see.
+      if (disposed || event.error === "aborted") {
+        return;
+      }
+
       console.error("Speech recognition error:", event.error);
       setIsListening(false);
 
@@ -108,17 +102,16 @@ export function VoiceInput({
     recognition.onstart = () => {
       setIsListening(true);
 
-      if (navigator.vibrate) {
-        navigator.vibrate([50, 50, 50]);
-      }
+      haptic("success");
     };
 
     recognitionRef.current = recognition;
 
     return () => {
+      disposed = true;
       recognition.abort();
     };
-  }, [onTranscript, onInterimTranscript]);
+  }, [onTranscript]);
 
   const toggleListening = useCallback(() => {
     if (!recognitionRef.current) {

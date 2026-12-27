@@ -17,7 +17,6 @@ test.describe("Navigation", () => {
 
     const footer = page.locator("footer");
 
-    // Navigate to About
     await footer.getByRole("link", { name: "About the kitchen" }).click();
     await expect(page).toHaveURL(/\/about/);
   });

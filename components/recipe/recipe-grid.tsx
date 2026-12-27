@@ -2,21 +2,16 @@
 
 import { RecipeCard } from "./recipe-card";
 import { BookOpen } from "lucide-react";
-import { EmptyState, RecipeGridSkeleton } from "@/components/layout/page-state";
+import { EmptyState } from "@/components/layout/page-state";
 import type { RecipeCardData } from "@/lib/recipe-queries";
 
 interface RecipeGridProps {
   readonly recipes: readonly RecipeCardData[];
-  readonly isLoading?: boolean;
   /** Leave the cook's name off each card, on a page that is already about one cook. */
   readonly hideByline?: boolean;
 }
 
-export function RecipeGrid({ recipes, isLoading, hideByline }: RecipeGridProps) {
-  if (isLoading) {
-    return <RecipeGridSkeleton count={10} />;
-  }
-
+export function RecipeGrid({ recipes, hideByline }: RecipeGridProps) {
   if (recipes.length === 0) {
     return (
       <EmptyState

@@ -19,31 +19,8 @@ overrides:
   "cross-spawn@>=7.0.0 <7.1.1": "^7.1.2"
   "effect@>=3.0.0 <3.22.1": "^3.22.1"
 minimumReleaseAgeExclude:
-  - "@aranlucas/oxforge@0.1.3"
   - zod@4.6.7
-  - "@aranlucas/oxforge@0.1.2"
-  - "@aranlucas/oxlint-plugin-anti-slop@0.1.0"
-  - "@oxlint/plugins@1.88.0"
   - "@oxlint/binding-*"
   - "@oxfmt/binding-*"
-  - oxlint@1.88.0
-  - oxfmt@0.73.0
   - "@alloc/quick-lru@5.3.0"
-  - "@bufbuild/protobuf@2.14.1"
-  - "@ai-sdk/gateway@4.0.70"
-  - "@ai-sdk/google@4.0.59"
-  - "@ai-sdk/openai@4.0.53"
-  - "@ai-sdk/react@4.0.90"
-  - ai@7.0.87
-  - lucide-react@1.38.0
-  - "@next/env@16.3.4"
-  - "@next/swc-darwin-arm64@16.3.4"
-  - "@next/swc-darwin-x64@16.3.4"
-  - "@next/swc-linux-arm64-gnu@16.3.4"
-  - "@next/swc-linux-arm64-musl@16.3.4"
-  - "@next/swc-linux-x64-gnu@16.3.4"
-  - "@next/swc-linux-x64-musl@16.3.4"
-  - "@next/swc-win32-arm64-msvc@16.3.4"
-  - "@next/swc-win32-x64-msvc@16.3.4"
-  - next@16.3.4
 pmOnFail: ignore

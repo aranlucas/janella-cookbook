@@ -7,20 +7,17 @@ import { useShoppingList } from "@/components/providers/session-context";
 import { useRecipeScale } from "@/components/recipe/recipe-scale-context";
 import { scaleQuantity } from "@/lib/scale-recipe";
 import type { Ingredient } from "@/types/recipe";
-import { cn } from "@/lib/utils";
 
 interface AddToShoppingListButtonProps {
   readonly ingredients: readonly Ingredient[];
   readonly recipeTitle: string;
   readonly recipeSlug: string;
-  readonly className?: string;
 }
 
 export function AddToShoppingListButton({
   ingredients,
   recipeTitle,
   recipeSlug,
-  className,
 }: AddToShoppingListButtonProps) {
   const { add } = useShoppingList();
   const { factor } = useRecipeScale();
@@ -36,16 +33,13 @@ export function AddToShoppingListButton({
         recipeSlug,
       })),
     );
-    toast.success(`Added ${ingredients.length} ingredients to shopping list`);
+    toast.success(
+      `Added ${ingredients.length} ${ingredients.length === 1 ? "ingredient" : "ingredients"} to shopping list`,
+    );
   };
 
   return (
-    <Button
-      variant="outline"
-      size="lg"
-      onClick={handleAdd}
-      className={cn("gap-2 sm:px-4", className)}
-    >
+    <Button variant="outline" size="lg" onClick={handleAdd} className="gap-2 sm:px-4">
       <ShoppingCart className="size-4" />
       Add to Shopping List
     </Button>

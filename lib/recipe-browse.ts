@@ -20,6 +20,11 @@ export const recipePageSchema = z
   .refine((page) => recipeListSchema.shape.offset.safeParse((page - 1) * RECIPES_PER_PAGE).success)
   .catch(1);
 
+/** A repeated URL parameter arrives as an array. Use the first value, as a single parameter would. */
+export function firstParam(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
 export const SORT_OPTIONS = [
   { value: "recent", label: "Recently Updated" },
   { value: "newest", label: "Newest" },
@@ -46,47 +51,14 @@ export interface RecipeBrowseResult {
   readonly total: number;
 }
 
-const orderBySort: Readonly<
-  Record<
-    SortOption,
-    Prisma.RecipeOrderByWithRelationInput | Prisma.RecipeOrderByWithRelationInput[]
-  >
-> = {
-  recent: { updatedAt: "desc" },
-  newest: { createdAt: "desc" },
-  title: { title: "asc" },
-  quick: { totalTime: "asc" },
-  popular: [{ cookCount: "desc" }, { updatedAt: "desc" }],
+// Every order ends with the id, so recipes with equal values keep one position across pages.
+const orderBySort: Readonly<Record<SortOption, Prisma.RecipeOrderByWithRelationInput[]>> = {
+  recent: [{ updatedAt: "desc" }, { id: "asc" }],
+  newest: [{ createdAt: "desc" }, { id: "asc" }],
+  title: [{ title: "asc" }, { id: "asc" }],
+  quick: [{ totalTime: "asc" }, { id: "asc" }],
+  popular: [{ cookCount: "desc" }, { updatedAt: "desc" }, { id: "asc" }],
 };
-
-function sortRecipesInMemory(
-  recipes: readonly RecipeWithRelations[],
-  sort: SortOption,
-): RecipeWithRelations[] {
-  return recipes.toSorted((a, b) => {
-    switch (sort) {
-      case "recent":
-        return b.updatedAt.getTime() - a.updatedAt.getTime();
-      case "newest":
-        return b.createdAt.getTime() - a.createdAt.getTime();
-      case "quick":
-        return (a.totalTime ?? Number.MAX_SAFE_INTEGER) - (b.totalTime ?? Number.MAX_SAFE_INTEGER);
-      case "popular":
-        if (a.cookCount === b.cookCount) {
-          return b.updatedAt.getTime() - a.updatedAt.getTime();
-        }
-
-        return b.cookCount - a.cookCount;
-
-      case "title": {
-        return a.title.localeCompare(b.title);
-      }
-
-      default:
-        return a.title.localeCompare(b.title);
-    }
-  });
-}
 
 // Hybrid search ranks full recipes. Keep only fields that can appear on the card.
 function searchCard(recipe: RecipeWithRelations): RecipeCardData {
@@ -117,17 +89,17 @@ export async function browseRecipes({
   const offset = (page - 1) * RECIPES_PER_PAGE;
 
   if (query) {
-    const searchResult = await hybridSearch(query, {}, RECIPES_PER_PAGE, offset);
+    // The database orders every match, so each page continues the one before it.
+    const searchResult = await hybridSearch(query, {}, RECIPES_PER_PAGE, offset, {
+      orderBy: orderBySort[sort],
+    });
 
     if (searchResult.isErr()) {
       throw searchResult.error;
     }
 
     return {
-      recipes: sortRecipesInMemory(
-        searchResult.value.results.map((r) => r.recipe),
-        sort,
-      ).map(searchCard),
+      recipes: searchResult.value.results.map((r) => searchCard(r.recipe)),
       total: searchResult.value.total,
     };
   }

@@ -8,10 +8,9 @@ import { cn } from "@/lib/utils";
 interface AddRecipeButtonProps {
   readonly variant?: "desktop" | "mobile" | "icon";
   readonly onClick?: () => void;
-  readonly className?: string;
 }
 
-export function AddRecipeButton({ variant = "desktop", onClick, className }: AddRecipeButtonProps) {
+export function AddRecipeButton({ variant = "desktop", onClick }: AddRecipeButtonProps) {
   return (
     <Link
       href="/recipes/new"
@@ -22,7 +21,6 @@ export function AddRecipeButton({ variant = "desktop", onClick, className }: Add
         "gap-2",
         variant === "mobile" && "w-full",
         variant === "icon" && "size-9",
-        className,
       )}
     >
       <Plus className="size-4" />

@@ -9,10 +9,9 @@ interface NavLinkProps {
   readonly children: React.ReactNode;
   readonly onClick?: () => void;
   readonly variant?: "desktop" | "mobile";
-  readonly className?: string;
 }
 
-export function NavLink({ href, children, onClick, variant = "desktop", className }: NavLinkProps) {
+export function NavLink({ href, children, onClick, variant = "desktop" }: NavLinkProps) {
   const pathname = usePathname();
   const isActive = pathname === href || pathname.startsWith(`${href}/`);
 
@@ -25,7 +24,6 @@ export function NavLink({ href, children, onClick, variant = "desktop", classNam
         className={cn(
           "rounded-lg px-4 py-2.5 font-display text-2xl font-medium transition-colors",
           isActive ? "text-primary" : "text-foreground hover:text-primary",
-          className,
         )}
       >
         {children}
@@ -42,7 +40,6 @@ export function NavLink({ href, children, onClick, variant = "desktop", classNam
         isActive
           ? "squiggle-underline text-foreground"
           : "text-muted-foreground hover:text-foreground",
-        className,
       )}
     >
       {children}

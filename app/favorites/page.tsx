@@ -1,8 +1,10 @@
-import { loadRecipeList } from "@/lib/recipe-browse";
+import { redirect } from "next/navigation";
+import { loadRecipeList, recipePageSchema, RECIPES_PER_PAGE } from "@/lib/recipe-browse";
+import { PaginationControls } from "@/components/recipe/pagination-controls";
 import { RecipeListError } from "@/components/recipe/recipe-list-error";
 import { Suspense } from "react";
 import { Heart } from "lucide-react";
-import { listRecipes, type RecipeCardData } from "@/lib/recipe-queries";
+import { listRecipes } from "@/lib/recipe-queries";
 import { RecipeGrid } from "@/components/recipe/recipe-grid";
 import { AppLayout } from "@/components/layout/app-layout";
 
@@ -20,20 +22,23 @@ export const metadata: Metadata = createPageMetadata({
 // Favorites belong to the signed-in member, so this page is never cached.
 export const dynamic = "force-dynamic";
 
-async function getFavoriteRecipes(userId: string): Promise<readonly RecipeCardData[]> {
-  const { recipes } = await listRecipes(
+function getFavoriteRecipes(userId: string, page: number) {
+  return listRecipes(
     {
       favoritedBy: userId,
-      limit: 100,
+      limit: RECIPES_PER_PAGE,
+      offset: (page - 1) * RECIPES_PER_PAGE,
       orderBy: { title: "asc" },
     },
     "card",
   );
-
-  return recipes;
 }
 
-async function FavoritesList() {
+interface FavoritesListProps {
+  readonly page: number;
+}
+
+async function FavoritesList({ page }: FavoritesListProps) {
   const viewer = await getViewer();
 
   if (!viewer) {
@@ -48,10 +53,18 @@ async function FavoritesList() {
     );
   }
 
-  const recipes = await loadRecipeList(getFavoriteRecipes(viewer.id));
+  const result = await loadRecipeList(getFavoriteRecipes(viewer.id, page));
 
-  if (!recipes) {
+  if (!result) {
     return <RecipeListError />;
+  }
+
+  const { recipes, total } = result;
+  const totalPages = Math.ceil(total / RECIPES_PER_PAGE);
+
+  // A stale or typed page number past the end goes to the last page that has favorites.
+  if (recipes.length === 0 && total > 0) {
+    redirect(totalPages > 1 ? `/favorites?page=${totalPages}` : "/favorites");
   }
 
   if (recipes.length === 0) {
@@ -66,10 +79,21 @@ async function FavoritesList() {
     );
   }
 
-  return <RecipeGrid recipes={recipes} />;
+  return (
+    <>
+      <RecipeGrid recipes={recipes} />
+      <PaginationControls currentPage={page} totalPages={totalPages} baseUrl="/favorites" />
+    </>
+  );
 }
 
-export default function FavoritesPage() {
+interface FavoritesPageProps {
+  readonly searchParams: Promise<{ readonly page?: string | string[] }>;
+}
+
+export default async function FavoritesPage({ searchParams }: FavoritesPageProps) {
+  const page = recipePageSchema.parse((await searchParams).page);
+
   return (
     <AppLayout
       contentType="cards"
@@ -81,7 +105,7 @@ export default function FavoritesPage() {
       description="The recipes you keep coming back to."
     >
       <Suspense fallback={<RecipeGridSkeleton count={4} />}>
-        <FavoritesList />
+        <FavoritesList page={page} />
       </Suspense>
     </AppLayout>
   );

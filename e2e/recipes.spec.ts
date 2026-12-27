@@ -57,7 +57,6 @@ test.describe("Recipe detail page", () => {
     await firstRecipeLink.click();
     await page.waitForURL(`**${href}`);
 
-    // Recipe detail page elements
     await expect(page.locator("h1")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Ingredients" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Instructions" })).toBeVisible();

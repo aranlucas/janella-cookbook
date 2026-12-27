@@ -7,7 +7,6 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { cn } from "@/lib/utils";
 import { jsonValueSchema } from "@/lib/json";
 import { ChevronDownIcon, WrenchIcon } from "lucide-react";
-import { isValidElement } from "react";
 import { z } from "zod";
 
 import { CodeBlock } from "./code-block";
@@ -22,38 +21,19 @@ export const Tool = ({ className, ...props }: ToolProps) => (
 export type ToolPart = ToolUIPart | DynamicToolUIPart;
 
 export type ToolHeaderProps = {
-  readonly title?: string;
-  readonly className?: string;
-} & (
-  | { type: ToolUIPart["type"]; state: ToolUIPart["state"]; toolName?: never }
-  | {
-      type: DynamicToolUIPart["type"];
-      state: DynamicToolUIPart["state"];
-      toolName: string;
-    }
-);
+  readonly toolName: string;
+  readonly state: DynamicToolUIPart["state"];
+};
 
-export const ToolHeader = ({
-  className,
-  title,
-  type,
-  state,
-  toolName,
-  ...props
-}: Readonly<ToolHeaderProps>) => {
-  const derivedName = type === "dynamic-tool" ? toolName : type.split("-").slice(1).join("-");
-
+export const ToolHeader = ({ toolName, state }: Readonly<ToolHeaderProps>) => {
   return (
-    <CollapsibleTrigger
-      className={cn("flex w-full items-center justify-between gap-4 p-3", className)}
-      {...props}
-    >
+    <CollapsibleTrigger className="flex w-full items-center justify-between gap-4 p-3">
       <div className="flex items-center gap-2">
         <WrenchIcon className="size-4 text-muted-foreground" />
-        <span className="text-sm font-medium">{title ?? derivedName}</span>
+        <span className="text-sm font-medium">{toolName}</span>
         <ToolStatusBadge status={state} />
       </div>
-      <ChevronDownIcon className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+      <ChevronDownIcon className="size-4 text-muted-foreground transition-transform group-data-open:rotate-180" />
     </CollapsibleTrigger>
   );
 };
@@ -63,7 +43,7 @@ export type ToolContentProps = ComponentProps<typeof CollapsibleContent>;
 export const ToolContent = ({ className, ...props }: ToolContentProps) => (
   <CollapsibleContent
     className={cn(
-      "flex flex-col gap-4 p-4 text-popover-foreground outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2 data-[state=open]:animate-in data-[state=open]:slide-in-from-top-2",
+      "flex flex-col gap-4 p-4 text-popover-foreground outline-none data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-top-2 data-open:animate-in data-open:slide-in-from-top-2",
       className,
     )}
     {...props}
@@ -101,10 +81,11 @@ export const ToolOutput = ({ className, output, errorText, ...props }: ToolOutpu
 
   if (textOutput.success) {
     outputContent = <CodeBlock code={textOutput.data} language="json" />;
-  } else if (isValidElement(output)) {
-    outputContent = output;
   } else if (jsonOutput.success) {
     outputContent = <CodeBlock code={JSON.stringify(jsonOutput.data, null, 2)} language="json" />;
+  } else if (output === undefined) {
+    // Only the error text is left to show.
+    outputContent = null;
   } else {
     outputContent = <div>Result could not be displayed.</div>;
   }

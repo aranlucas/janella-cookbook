@@ -30,12 +30,7 @@ const outfit = localFont({
 type RootLayoutProps = Readonly<{ readonly children: React.ReactNode }>;
 
 export const metadata: Metadata = {
-  ...createPageMetadata({
-    title: "Janella's Kitchen - A cookbook everyone writes",
-    description:
-      "An open recipe library. Read and cook from every recipe, then sign in to share your own.",
-    path: "/",
-  }),
+  ...createPageMetadata(),
   keywords: ["cookbook", "recipes", "cooking", "community recipes", "food"],
 };
 

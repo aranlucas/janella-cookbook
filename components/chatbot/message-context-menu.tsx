@@ -4,45 +4,24 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
-  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import { hapticMedium, hapticSuccess } from "@/lib/haptics";
+import { haptic } from "@/lib/haptics";
 import { isAbortError } from "@/lib/error-utils";
-import { Copy, Share2, RefreshCw, Bookmark, Flag } from "lucide-react";
-import { type ReactNode, useCallback, useRef, useState } from "react";
+import { Copy, Share2 } from "lucide-react";
+import { type ReactNode, useCallback } from "react";
 import { toast } from "sonner";
 
 interface MessageContextMenuProps {
   readonly children: ReactNode;
   readonly messageContent: string;
-  readonly messageRole: "user" | "assistant";
-  readonly onRegenerate?: () => void;
-  readonly onBookmark?: () => void;
-  readonly onReport?: () => void;
 }
 
-interface TouchPoint {
-  x: number;
-  y: number;
-}
-
-export function MessageContextMenu({
-  children,
-  messageContent,
-  messageRole,
-  onRegenerate,
-  onBookmark,
-  onReport,
-}: MessageContextMenuProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const longPressTimer = useRef<NodeJS.Timeout | null>(null);
-  const touchStartPos = useRef<TouchPoint | null>(null);
-
+export function MessageContextMenu({ children, messageContent }: MessageContextMenuProps) {
   const handleCopy = useCallback(() => {
     async function copy() {
       await navigator.clipboard.writeText(messageContent);
-      hapticSuccess();
+      haptic("success");
       toast.success("Copied to clipboard");
     }
 
@@ -60,7 +39,7 @@ export function MessageContextMenu({
 
     async function share() {
       await navigator.share({ title: "Recipe Chat", text: messageContent });
-      hapticSuccess();
+      haptic("success");
     }
 
     share().catch((error) => {
@@ -70,54 +49,16 @@ export function MessageContextMenu({
     });
   }, [messageContent, handleCopy]);
 
-  // Long press detection for mobile
-  const handleTouchStart = useCallback((e: React.TouchEvent) => {
-    touchStartPos.current = {
-      x: e.touches[0].clientX,
-      y: e.touches[0].clientY,
-    };
-
-    longPressTimer.current = setTimeout(() => {
-      hapticMedium();
-      setIsOpen(true);
-    }, 500);
-  }, []);
-
-  const handleTouchMove = useCallback((e: React.TouchEvent) => {
-    if (!touchStartPos.current || !longPressTimer.current) {
-      return;
+  // The trigger opens on a right click and on a 500 ms touch press.
+  const handleOpenChange = useCallback((open: boolean) => {
+    if (open) {
+      haptic("medium");
     }
-
-    const moveThreshold = 10;
-    const dx = Math.abs(e.touches[0].clientX - touchStartPos.current.x);
-    const dy = Math.abs(e.touches[0].clientY - touchStartPos.current.y);
-
-    if (dx > moveThreshold || dy > moveThreshold) {
-      clearTimeout(longPressTimer.current);
-      longPressTimer.current = null;
-    }
-  }, []);
-
-  const handleTouchEnd = useCallback(() => {
-    if (longPressTimer.current) {
-      clearTimeout(longPressTimer.current);
-      longPressTimer.current = null;
-    }
-
-    touchStartPos.current = null;
   }, []);
 
   return (
-    <ContextMenu open={isOpen} onOpenChange={setIsOpen}>
-      <ContextMenuTrigger
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        onTouchCancel={handleTouchEnd}
-        className="touch-pan-y"
-      >
-        {children}
-      </ContextMenuTrigger>
+    <ContextMenu onOpenChange={handleOpenChange}>
+      <ContextMenuTrigger className="touch-pan-y">{children}</ContextMenuTrigger>
       <ContextMenuContent className="w-48">
         <ContextMenuItem onClick={handleCopy}>
           <Copy className="me-2 size-4" />
@@ -127,33 +68,6 @@ export function MessageContextMenu({
           <Share2 className="me-2 size-4" />
           Share
         </ContextMenuItem>
-
-        {messageRole === "assistant" && onRegenerate && (
-          <>
-            <ContextMenuSeparator />
-            <ContextMenuItem onClick={onRegenerate}>
-              <RefreshCw className="me-2 size-4" />
-              Regenerate response
-            </ContextMenuItem>
-          </>
-        )}
-
-        {onBookmark && (
-          <ContextMenuItem onClick={onBookmark}>
-            <Bookmark className="me-2 size-4" />
-            Save to favorites
-          </ContextMenuItem>
-        )}
-
-        {messageRole === "assistant" && onReport && (
-          <>
-            <ContextMenuSeparator />
-            <ContextMenuItem onClick={onReport} className="text-red-600">
-              <Flag className="me-2 size-4" />
-              Report issue
-            </ContextMenuItem>
-          </>
-        )}
       </ContextMenuContent>
     </ContextMenu>
   );

@@ -93,15 +93,13 @@ export function MobileNav({ navItems }: MobileNavProps) {
               <p className="text-sm text-muted-foreground">
                 Sign in to share recipes and keep favorites.
               </p>
-              <div className="grid">
-                <Link
-                  href={signInHref}
-                  onClick={closeMenu}
-                  className={buttonVariants({ variant: "outline" })}
-                >
-                  Sign in
-                </Link>
-              </div>
+              <Link
+                href={signInHref}
+                onClick={closeMenu}
+                className={buttonVariants({ variant: "outline" })}
+              >
+                Sign in
+              </Link>
             </div>
           )}
         </div>

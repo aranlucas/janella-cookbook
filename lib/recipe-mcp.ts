@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { saveRecipe, type ActionResult } from "@/lib/recipe-service";
 import { RecipeNotFoundError, thrownValueSchema, toAppError } from "@/lib/errors";
 import { getRecipeBySlug, listRecipes } from "@/lib/recipe-queries";
-import { mcpAddRecipeSchema, mcpGetRecipeSchema, mcpListRecipesSchema } from "@/lib/validations";
+import { mcpAddRecipeSchema, mcpGetRecipeSchema, recipeListSchema } from "@/lib/validations";
 import type { JsonObject } from "@/types/json";
 import type { RecipeList, RecipeSummary } from "@/lib/recipe-queries";
 import type { RecipeInput, RecipeWithRelations } from "@/types/recipe";
@@ -12,7 +12,7 @@ export interface RecipeMcpServices {
   readonly createRecipe: (input: Readonly<RecipeInput>, saveKey?: string) => Promise<ActionResult>;
   readonly getRecipeBySlug: (slug: string) => Promise<RecipeWithRelations | null>;
   readonly listRecipes: (
-    options: Readonly<z.infer<typeof mcpListRecipesSchema>>,
+    options: Readonly<z.infer<typeof recipeListSchema>>,
     view: "summary",
   ) => Promise<RecipeList<RecipeSummary>>;
 }
@@ -105,7 +105,7 @@ export function createRecipeTools(services: Readonly<RecipeMcpServices> = recipe
         title: "List recipes",
         description:
           "Browse or search the cookbook with filters and pagination. Returns recipe summaries, newest first. Use get_recipe with a returned slug for ingredients and instructions.",
-        inputSchema: mcpListRecipesSchema,
+        inputSchema: recipeListSchema,
         annotations: {
           readOnlyHint: true,
           destructiveHint: false,
@@ -113,7 +113,7 @@ export function createRecipeTools(services: Readonly<RecipeMcpServices> = recipe
           openWorldHint: false,
         },
       },
-      handler: (input: Readonly<z.infer<typeof mcpListRecipesSchema>>) =>
+      handler: (input: Readonly<z.infer<typeof recipeListSchema>>) =>
         recipeTool(async () => {
           const { recipes, total, limit, offset, hasMore } = await services.listRecipes(
             input,

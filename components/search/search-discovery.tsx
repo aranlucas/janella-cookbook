@@ -1,8 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { readRecentSearches } from "@/components/search/recent-searches";
+import {
+  parseRecentSearches,
+  readRecentSearchesSnapshot,
+  subscribeRecentSearches,
+} from "@/components/search/recent-searches";
 
 const DEFAULT_SUGGESTIONS = [
   "quick weeknight dinner",
@@ -14,7 +18,14 @@ const DEFAULT_SUGGESTIONS = [
 ] as const;
 
 export function SearchDiscovery() {
-  const [recentSearches] = useState(() => readRecentSearches().slice(0, 6));
+  // The server renders no recent searches, so the first client render must match it.
+  const stored = useSyncExternalStore(
+    subscribeRecentSearches,
+    readRecentSearchesSnapshot,
+    () => null,
+  );
+
+  const recentSearches = useMemo(() => parseRecentSearches(stored).slice(0, 6), [stored]);
 
   const rows = [
     { label: "Recent", queries: recentSearches },

@@ -10,15 +10,6 @@ test.describe("Categories page", () => {
     ).toBeVisible();
   });
 
-  test("displays category cards or empty state", async ({ page }) => {
-    await page.goto("/categories");
-
-    const categoryCards = page.locator('a[href^="/?category="]');
-    const emptyState = page.getByText(/No categories/i);
-
-    await expect(categoryCards.first().or(emptyState)).toBeVisible();
-  });
-
   test("clicking a category navigates to filtered recipes", async ({ page }) => {
     await page.goto("/categories");
 
@@ -28,6 +19,8 @@ test.describe("Categories page", () => {
 
     // The isolated suite always has a recipe, so only a deployment may skip.
     test.skip(DEPLOYED && !hasCategories, "The deployed database has no categories.");
+
+    await expect(firstCategory.getByText(/\d+ recipes?/)).toBeVisible();
 
     const href = await firstCategory.getAttribute("href");
 
@@ -50,19 +43,5 @@ test.describe("Categories page", () => {
         new RegExp(`^(${cardCount} recipes?|Showing \\d+–\\d+ of ${cardCount} recipes)$`),
       ),
     ).toBeVisible();
-  });
-
-  test("category cards show recipe counts", async ({ page }) => {
-    await page.goto("/categories");
-
-    const categoryCards = page.locator('a[href^="/?category="]');
-    await expect(categoryCards.first().or(page.getByText(/No categories/i))).toBeVisible();
-    const hasCategories = (await categoryCards.count()) > 0;
-
-    // The isolated suite always has a recipe, so only a deployment may skip.
-    test.skip(DEPLOYED && !hasCategories, "The deployed database has no categories.");
-
-    const firstCard = categoryCards.first();
-    await expect(firstCard.getByText(/\d+ recipes?/)).toBeVisible();
   });
 });

@@ -2,9 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { RecipeScaleContext, type RecipeScale } from "./recipe-scale-context";
-import { readServings } from "@/lib/scale-recipe";
-
-const MAX_SERVINGS = 1000;
+import { MAX_SERVINGS, readServings } from "@/lib/scale-recipe";
 
 interface RecipeScaleProviderProps {
   readonly servings: string | null;

@@ -5,6 +5,7 @@ import { Search } from "lucide-react";
 import Link from "next/link";
 import {
   browseRecipes,
+  firstParam,
   loadRecipeList,
   isSortOption,
   recipePageSchema,
@@ -32,12 +33,32 @@ const loadDefaultRecipes = unstable_cache(
   { revalidate: 86400 },
 );
 
+function homeHref(q: string | undefined, category: string | undefined, sort: SortOption): string {
+  const params = new URLSearchParams();
+
+  if (q) {
+    params.set("q", q);
+  }
+
+  if (category) {
+    params.set("category", category);
+  }
+
+  if (sort !== "recent") {
+    params.set("sort", sort);
+  }
+
+  const queryString = params.toString();
+
+  return queryString ? `/?${queryString}` : "/";
+}
+
 interface RecipesPageProps {
   readonly searchParams: Promise<{
-    readonly q?: string;
-    readonly category?: string;
+    readonly q?: string | string[];
+    readonly category?: string | string[];
     readonly page?: string | string[];
-    readonly sort?: string;
+    readonly sort?: string | string[];
   }>;
 }
 
@@ -49,7 +70,10 @@ type RecipeListProps = {
 };
 
 export async function generateMetadata({ searchParams }: RecipesPageProps): Promise<Metadata> {
-  const { q, category, sort } = await searchParams;
+  const params = await searchParams;
+  const q = firstParam(params.q);
+  const category = firstParam(params.category);
+  const sort = firstParam(params.sort);
   const normalizedSort: SortOption = isSortOption(sort) ? sort : "recent";
 
   const title = category
@@ -64,26 +88,10 @@ export async function generateMetadata({ searchParams }: RecipesPageProps): Prom
       ? `Search results for "${q}" in the library.`
       : "Explore the complete collection of tried and true favorites.";
 
-  const query = new URLSearchParams();
-
-  if (q) {
-    query.set("q", q);
-  }
-
-  if (category) {
-    query.set("category", category);
-  }
-
-  if (normalizedSort !== "recent") {
-    query.set("sort", normalizedSort);
-  }
-
-  const queryString = query.toString();
-
   return createPageMetadata({
     title,
     description,
-    path: queryString ? `/?${queryString}` : "/",
+    path: homeHref(q, category, normalizedSort),
   });
 }
 
@@ -120,22 +128,7 @@ async function RecipeList({ query, category, page, sort }: RecipeListProps) {
   }
 
   const totalPages = Math.ceil(total / RECIPES_PER_PAGE);
-  const baseParams = new URLSearchParams();
-
-  if (query) {
-    baseParams.set("q", query);
-  }
-
-  if (category) {
-    baseParams.set("category", category);
-  }
-
-  if (sort !== "recent") {
-    baseParams.set("sort", sort);
-  }
-
-  const baseQuery = baseParams.toString();
-  const baseUrl = baseQuery ? `/?${baseQuery}` : "/";
+  const baseUrl = homeHref(query, category, sort);
 
   const firstShown = (page - 1) * RECIPES_PER_PAGE + 1;
   const lastShown = firstShown + recipes.length - 1;
@@ -155,8 +148,10 @@ async function RecipeList({ query, category, page, sort }: RecipeListProps) {
 
 export default async function RecipesPage(props: RecipesPageProps) {
   const searchParams = await props.searchParams;
-  const { q, category, page, sort } = searchParams;
-  const currentPage = recipePageSchema.parse(page);
+  const q = firstParam(searchParams.q);
+  const category = firstParam(searchParams.category);
+  const sort = firstParam(searchParams.sort);
+  const currentPage = recipePageSchema.parse(searchParams.page);
   const currentSort: SortOption = isSortOption(sort) ? sort : "recent";
 
   const title = category
@@ -169,25 +164,7 @@ export default async function RecipesPage(props: RecipesPageProps) {
     ? `Browsing all ${category.toLowerCase()} recipes.`
     : "Explore the complete collection of tried and true favorites.";
 
-  const sharedParams = new URLSearchParams();
-
-  if (q) {
-    sharedParams.set("q", q);
-  }
-
-  if (category) {
-    sharedParams.set("category", category);
-  }
-
-  const buildSortHref = (sortValue: SortOption) => {
-    const params = new URLSearchParams(sharedParams);
-
-    if (sortValue !== "recent") {
-      params.set("sort", sortValue);
-    }
-
-    return params.toString() ? `/?${params.toString()}` : "/";
-  };
+  const buildSortHref = (sortValue: SortOption) => homeHref(q, category, sortValue);
 
   return (
     <AppLayout
@@ -228,7 +205,7 @@ export default async function RecipesPage(props: RecipesPageProps) {
         </div>
       }
     >
-      <Suspense fallback={<RecipeGridSkeleton className="2xl:grid-cols-4" />}>
+      <Suspense fallback={<RecipeGridSkeleton />}>
         <RecipeList query={q} category={category} page={currentPage} sort={currentSort} />
       </Suspense>
     </AppLayout>

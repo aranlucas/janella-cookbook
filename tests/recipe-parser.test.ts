@@ -408,7 +408,6 @@ describe("AI recipe parsing", () => {
     const { parseRecipeFromTranscript } = await import("@/lib/recipe-parser");
 
     const recipe = await parseRecipeFromTranscript(
-      "https://www.youtube.com/watch?v=abcdefghijk",
       {
         text: "Today we are making pancakes. Whisk everything together and fry until golden on both sides.",
         title: "Fluffy Pancakes",

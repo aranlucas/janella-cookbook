@@ -11,6 +11,15 @@ import { env } from "./env";
 
 export { AuthRequiredError } from "./mcp-auth-error";
 
+export const MCP_SERVER_URL = "https://ai-meal-planner-mcp.aranlucas.workers.dev/mcp";
+
+export function getBaseUrl(headers: Pick<Headers, "get">): string {
+  const host = headers.get("host") ?? "localhost:3000";
+  const protocol = host.includes("localhost") ? "http" : "https";
+
+  return `${protocol}://${host}`;
+}
+
 const COOKIES = {
   TOKENS: "mcp_tokens",
   CODE_VERIFIER: "mcp_code_verifier",

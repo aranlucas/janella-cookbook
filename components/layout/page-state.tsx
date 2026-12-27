@@ -53,18 +53,12 @@ export function EmptyState({
 
 interface RecipeGridSkeletonProps {
   readonly count?: number;
-  readonly className?: string;
 }
 
 /** Loading placeholder that matches RecipeGrid's columns and card shape */
-export function RecipeGridSkeleton({ count = 8, className }: RecipeGridSkeletonProps) {
+export function RecipeGridSkeleton({ count = 8 }: RecipeGridSkeletonProps) {
   return (
-    <div
-      className={cn(
-        "grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-x-5 sm:gap-y-7 lg:grid-cols-3 xl:grid-cols-4",
-        className,
-      )}
-    >
+    <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:gap-x-5 sm:gap-y-7 lg:grid-cols-3 xl:grid-cols-4">
       {Array.from({ length: count }, (_, index) => `recipe-grid-skeleton-${index}`).map((key) => (
         <div key={key} className="flex flex-col gap-2.5">
           <Skeleton className="aspect-4/3 w-full rounded-2xl" />

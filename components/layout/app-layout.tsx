@@ -4,50 +4,20 @@ import { Footer } from "./footer";
 import { BreadcrumbNav, type BreadcrumbNavItem } from "./breadcrumb-nav";
 import { cn } from "@/lib/utils";
 
-/**
- * Content max-width options for different page types
- */
-type ContentMaxWidth =
-  | "sm"
-  | "md"
-  | "lg"
-  | "xl"
-  | "2xl"
-  | "3xl"
-  | "4xl"
-  | "5xl"
-  | "6xl"
-  | "7xl"
-  | "full";
+type ContentMaxWidth = "xl" | "4xl" | "5xl" | "full";
 
 const maxWidthClasses: Record<ContentMaxWidth, string> = {
-  sm: "max-w-sm",
-  md: "max-w-md",
-  lg: "max-w-lg",
   xl: "max-w-xl",
-  "2xl": "max-w-2xl",
-  "3xl": "max-w-3xl",
   "4xl": "max-w-4xl",
   "5xl": "max-w-5xl",
-  "6xl": "max-w-6xl",
-  "7xl": "max-w-7xl",
   full: "max-w-full",
 };
 
-/**
- * Page header configuration for hero-style headers with title and description
- */
 interface PageHeaderConfig {
-  /** Page title */
   readonly title: string;
-  /** Optional description below the title */
   readonly description?: string;
   /** Optional actions to render in the header (e.g., buttons) */
   readonly actions?: React.ReactNode;
-  /** Whether to center the header content */
-  readonly centered?: boolean;
-  /** Background style */
-  readonly background?: "muted" | "plain";
   /** Additional content below title/description (e.g., search bar) */
   readonly children?: React.ReactNode;
 }
@@ -57,16 +27,10 @@ interface PageHeaderProps extends PageHeaderConfig {
 }
 
 interface AppLayoutProps {
-  /** Breadcrumb navigation items */
   readonly breadcrumbs?: readonly BreadcrumbNavItem[];
-  /** Page header configuration for hero-style headers */
   readonly pageHeader?: PageHeaderConfig;
-  /** Main content */
   readonly children: React.ReactNode;
-  /** Max width for the main content area */
   readonly contentMaxWidth?: ContentMaxWidth;
-  /** Custom className for the content section */
-  readonly contentClassName?: string;
   /** Whether to skip the standard content wrapper (for custom layouts like home page) */
   readonly customContent?: boolean;
   /** Title for the form layout */
@@ -75,47 +39,22 @@ interface AppLayoutProps {
   readonly description?: string;
   /** Header children for the listing layout */
   readonly headerChildren?: React.ReactNode;
-  /** Optional navigation component (e.g., sidebar) */
-  readonly navigation?: React.ReactNode;
-  /** The type of content being displayed */
-  readonly contentType?: "default" | "form" | "table" | "cards" | "wizard";
+  readonly contentType?: "default" | "form" | "table" | "cards";
 }
 
-/**
- * PageHeader component for page titles, with optional actions and controls below
- */
-function PageHeader({
-  title,
-  description,
-  actions,
-  centered = false,
-  background = "plain",
-  breadcrumbs,
-  children,
-}: PageHeaderProps) {
+function PageHeader({ title, description, actions, breadcrumbs, children }: PageHeaderProps) {
   return (
-    <section
-      className={cn(
-        "border-be border-border/70 pbs-5 pbe-6 sm:pbs-6 sm:pbe-7",
-        background === "muted" && "bg-muted/35",
-      )}
-    >
+    <section className="border-be border-border/70 pbs-5 pbe-6 sm:pbs-6 sm:pbe-7">
       <div className="container">
         {breadcrumbs && breadcrumbs.length > 0 && (
           <BreadcrumbNav
             items={breadcrumbs}
-            container={false}
             className="mbe-4 text-muted-foreground sm:mbe-5 [&_[data-slot=breadcrumb-list]]:text-sm"
           />
         )}
-        <div className={cn(centered && "text-center")}>
-          <div
-            className={cn(
-              "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between",
-              centered && "items-center sm:flex-col sm:items-center",
-            )}
-          >
-            <div className={cn("max-w-3xl", centered && "mx-auto")}>
+        <div>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="max-w-3xl">
               <h1 className="font-display text-4xl leading-display font-semibold text-foreground sm:text-5xl md:text-6xl">
                 {title}
               </h1>
@@ -143,12 +82,10 @@ export function AppLayout({
   pageHeader,
   children,
   contentMaxWidth = "full",
-  contentClassName,
   customContent = false,
   title,
   description,
   headerChildren,
-  navigation,
   contentType = "default",
 }: Readonly<AppLayoutProps>) {
   if ((contentType === "table" || contentType === "cards" || contentType === "form") && title) {
@@ -164,7 +101,6 @@ export function AppLayout({
       <Header />
 
       <div className="flex flex-1">
-        {navigation && <aside className="w-64 bg-gray-100 p-4">{navigation}</aside>}
         <main className="min-w-0 flex-1">
           {pageHeader ? (
             <PageHeader {...pageHeader} breadcrumbs={breadcrumbs} />
@@ -172,22 +108,15 @@ export function AppLayout({
             breadcrumbs &&
             breadcrumbs.length > 0 && (
               <div className="container pbs-6">
-                <BreadcrumbNav items={breadcrumbs} container={false} />
+                <BreadcrumbNav items={breadcrumbs} />
               </div>
             )
           )}
 
-          {/* Main Content */}
           {customContent ? (
             children
           ) : (
-            <section
-              className={cn(
-                "py-6 sm:py-8",
-                contentType === "form" && "py-5 sm:py-7",
-                contentClassName,
-              )}
-            >
+            <section className={cn("py-6 sm:py-8", contentType === "form" && "py-5 sm:py-7")}>
               <div className="container">
                 <div className={cn(contentMaxWidth !== "full" && maxWidthClasses[contentMaxWidth])}>
                   {children}

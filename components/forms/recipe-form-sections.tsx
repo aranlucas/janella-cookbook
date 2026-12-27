@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
-import type { RecipeInputSchema } from "@/lib/validations";
+import { courseValues, difficultyValues, type RecipeInputSchema } from "@/lib/validations";
 import type { Difficulty, Course, IngredientInput } from "@/types/recipe";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,21 +17,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { AMOUNT } from "@/lib/scale-recipe";
 
-const difficulties: Difficulty[] = ["EASY", "MEDIUM", "HARD", "EXPERT"];
+// Same amount forms as the scaler, so "1 1/2" and "1⁄2" stay whole and can be scaled.
+const QUANTITY_PREFIX = new RegExp(
+  String.raw`^(${AMOUNT}(?:\s*(?:-|–|—|to)\s*${AMOUNT})?)\s+(.+)$`,
+  "i",
+);
 
-const courses: Course[] = [
-  "BREAKFAST",
-  "LUNCH",
-  "DINNER",
-  "APPETIZER",
-  "SIDE",
-  "DESSERT",
-  "SNACK",
-  "DRINK",
-  "SAUCE",
-  "BREAD",
-];
+function parseTags(text: string): string[] {
+  return text
+    .split(",")
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+}
 
 function parseIngredientLine(line: string): IngredientInput | null {
   const [mainPart, notesPart, groupPart] = line.split("|").map((part) => part.trim());
@@ -44,7 +43,7 @@ function parseIngredientLine(line: string): IngredientInput | null {
   let unit = "";
   let name = mainPart;
 
-  const quantityMatch = mainPart.match(/^([\d¼½¾⅓⅔⅛⅜⅝⅞/.-]+)\s+(.+)$/);
+  const quantityMatch = mainPart.match(QUANTITY_PREFIX);
 
   if (quantityMatch) {
     quantity = quantityMatch[1] ?? "";
@@ -62,19 +61,35 @@ function parseIngredientLine(line: string): IngredientInput | null {
     }
   }
 
-  const normalizedName = name.trim();
-
-  if (!normalizedName) {
-    return null;
-  }
-
   return {
     quantity,
     unit,
-    name: normalizedName,
+    name: name.trim(),
     notes: notesPart || "",
     group: groupPart || "",
   };
+}
+
+interface CollapsibleSectionProps extends SectionProps {
+  readonly title: string;
+  readonly children: ReactNode;
+}
+
+function CollapsibleSection({ title, open, onToggle, children }: CollapsibleSectionProps) {
+  return (
+    <section className="flex flex-col gap-4 border-bs border-border/70 pbs-5 first:border-bs-0 first:pbs-0">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="flex w-full items-center justify-between text-start"
+      >
+        <h3 className="font-display text-2xl font-semibold">{title}</h3>
+        <span className="text-sm text-muted-foreground">{open ? "Hide" : "Show"}</span>
+      </button>
+
+      {children}
+    </section>
+  );
 }
 
 interface SectionProps {
@@ -94,16 +109,7 @@ export function BasicRecipeFields({ open, onToggle }: SectionProps) {
   const courseValue = useWatch({ control: form.control, name: "course" });
 
   return (
-    <section className="flex flex-col gap-4 border-bs border-border/70 pbs-5 first:border-bs-0 first:pbs-0">
-      <button
-        type="button"
-        onClick={onToggle}
-        className="flex w-full items-center justify-between text-start"
-      >
-        <h3 className="font-display text-2xl font-semibold">Basic Info</h3>
-        <span className="text-sm text-muted-foreground">{open ? "Hide" : "Show"}</span>
-      </button>
-
+    <CollapsibleSection title="Basic Info" open={open} onToggle={onToggle}>
       {open && (
         <div className="flex flex-col gap-4">
           <FormField
@@ -181,7 +187,7 @@ export function BasicRecipeFields({ open, onToggle }: SectionProps) {
               <Select
                 value={difficultyValue}
                 onValueChange={(v) => {
-                  // SAFETY: Select emits only the Difficulty values rendered from difficulties below.
+                  // SAFETY: Select emits only the Difficulty values rendered from difficultyValues below.
                   form.setValue("difficulty", v as Difficulty, { shouldDirty: true });
                 }}
               >
@@ -193,7 +199,7 @@ export function BasicRecipeFields({ open, onToggle }: SectionProps) {
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {difficulties.map((d) => (
+                  {difficultyValues.map((d) => (
                     <SelectItem key={d} value={d}>
                       {d.charAt(0) + d.slice(1).toLowerCase()}
                     </SelectItem>
@@ -218,7 +224,7 @@ export function BasicRecipeFields({ open, onToggle }: SectionProps) {
               <Select
                 value={courseValue}
                 onValueChange={(v) => {
-                  // SAFETY: Select emits only the Course values rendered from courses below.
+                  // SAFETY: Select emits only the Course values rendered from courseValues below.
                   form.setValue("course", v as Course, { shouldDirty: true });
                 }}
               >
@@ -230,7 +236,7 @@ export function BasicRecipeFields({ open, onToggle }: SectionProps) {
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {courses.map((c) => (
+                  {courseValues.map((c) => (
                     <SelectItem key={c} value={c}>
                       {c.charAt(0) + c.slice(1).toLowerCase()}
                     </SelectItem>
@@ -241,7 +247,7 @@ export function BasicRecipeFields({ open, onToggle }: SectionProps) {
           </div>
         </div>
       )}
-    </section>
+    </CollapsibleSection>
   );
 }
 
@@ -273,33 +279,26 @@ export function IngredientFields({ open, onToggle }: SectionProps) {
       removeIngredient(0);
     }
 
-    for (const ingredient of parsed) {
-      appendIngredient({
-        quantity: ingredient.quantity ?? "",
-        unit: ingredient.unit ?? "",
+    appendIngredient(
+      parsed.map((ingredient) => ({
+        quantity: ingredient.quantity,
+        unit: ingredient.unit,
         name: ingredient.name,
-        notes: ingredient.notes ?? "",
-        group: ingredient.group ?? "",
-      });
-    }
+        notes: ingredient.notes,
+        group: ingredient.group,
+      })),
+    );
 
     setBulkIngredients("");
     toast.success(`Added ${parsed.length} ingredient${parsed.length === 1 ? "" : "s"}`);
   };
 
   return (
-    <section className="flex flex-col gap-4 border-bs border-border/70 pbs-5 first:border-bs-0 first:pbs-0">
-      <button
-        type="button"
-        onClick={onToggle}
-        className="flex w-full items-center justify-between text-start"
-      >
-        <h3 className="font-display text-2xl font-semibold">
-          Ingredients * ({ingredientFields.length})
-        </h3>
-        <span className="text-sm text-muted-foreground">{open ? "Hide" : "Show"}</span>
-      </button>
-
+    <CollapsibleSection
+      title={`Ingredients * (${ingredientFields.length})`}
+      open={open}
+      onToggle={onToggle}
+    >
       {open && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -418,7 +417,7 @@ export function IngredientFields({ open, onToggle }: SectionProps) {
           </div>
         </>
       )}
-    </section>
+    </CollapsibleSection>
   );
 }
 
@@ -450,27 +449,18 @@ export function InstructionFields({ open, onToggle }: SectionProps) {
       removeInstruction(0);
     }
 
-    for (const text of parsed) {
-      appendInstruction({ text, group: "" });
-    }
+    appendInstruction(parsed.map((text) => ({ text, group: "" })));
 
     setBulkInstructions("");
     toast.success(`Added ${parsed.length} step${parsed.length === 1 ? "" : "s"}`);
   };
 
   return (
-    <section className="flex flex-col gap-4 border-bs border-border/70 pbs-5 first:border-bs-0 first:pbs-0">
-      <button
-        type="button"
-        onClick={onToggle}
-        className="flex w-full items-center justify-between text-start"
-      >
-        <h3 className="font-display text-2xl font-semibold">
-          Instructions * ({instructionFields.length})
-        </h3>
-        <span className="text-sm text-muted-foreground">{open ? "Hide" : "Show"}</span>
-      </button>
-
+    <CollapsibleSection
+      title={`Instructions * (${instructionFields.length})`}
+      open={open}
+      onToggle={onToggle}
+    >
       {open && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -557,53 +547,56 @@ export function InstructionFields({ open, onToggle }: SectionProps) {
           </div>
         </>
       )}
-    </section>
+    </CollapsibleSection>
   );
 }
 
 export function AdditionalRecipeFields({ open, onToggle }: SectionProps) {
   const form = useFormContext<RecipeInputSchema>();
   const { register } = form;
+
   const tagsValue = useWatch({ control: form.control, name: "tags" }) ?? [];
 
-  return (
-    <section className="flex flex-col gap-4 border-bs border-border/70 pbs-5 first:border-bs-0 first:pbs-0">
-      <button
-        type="button"
-        onClick={onToggle}
-        className="flex w-full items-center justify-between text-start"
-      >
-        <h3 className="font-display text-2xl font-semibold">Additional Info</h3>
-        <span className="text-sm text-muted-foreground">{open ? "Hide" : "Show"}</span>
-      </button>
+  // Keep what the cook typed so commas and spaces survive until the tags are saved.
+  const [tagsText, setTagsText] = useState<string | null>(null);
 
+  const tagsInput =
+    tagsText !== null && parseTags(tagsText).join("\n") === tagsValue.join("\n")
+      ? tagsText
+      : tagsValue.join(", ");
+
+  return (
+    <CollapsibleSection title="Additional Info" open={open} onToggle={onToggle}>
       {open && (
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="imageUrl">Image URL</Label>
-            <Input
-              id="imageUrl"
-              {...register("imageUrl")}
-              placeholder="https://example.com/image.jpg"
-              className="border-border bg-background"
-            />
-          </div>
+          <FormField
+            control={form.control}
+            name="imageUrl"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Image URL</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    value={field.value ?? ""}
+                    placeholder="https://example.com/image.jpg"
+                    className="border-border bg-background"
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="tags">Tags (comma-separated)</Label>
             <Input
               id="tags"
-              value={tagsValue.join(", ")}
-              onChange={(e) =>
-                form.setValue(
-                  "tags",
-                  e.target.value
-                    .split(",")
-                    .map((t) => t.trim())
-                    .filter(Boolean),
-                  { shouldDirty: true },
-                )
-              }
+              value={tagsInput}
+              onChange={(e) => {
+                setTagsText(e.target.value);
+                form.setValue("tags", parseTags(e.target.value), { shouldDirty: true });
+              }}
               placeholder="e.g., comfort food, family favorite, quick"
               className="border-border bg-background"
             />
@@ -620,6 +613,6 @@ export function AdditionalRecipeFields({ open, onToggle }: SectionProps) {
           </div>
         </div>
       )}
-    </section>
+    </CollapsibleSection>
   );
 }

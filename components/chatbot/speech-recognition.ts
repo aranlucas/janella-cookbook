@@ -1,29 +1,8 @@
 "use client";
 
-// Type declarations for Web Speech API
-export interface SpeechRecognitionEvent extends Event {
-  readonly results: SpeechRecognitionResultList;
-  readonly resultIndex: number;
-}
-
-interface SpeechRecognitionResultList {
-  readonly length: number;
-  item(index: number): SpeechRecognitionResult;
-  [index: number]: SpeechRecognitionResult;
-}
-
-interface SpeechRecognitionResult {
-  readonly isFinal: boolean;
-  readonly length: number;
-  item(index: number): SpeechRecognitionAlternative;
-  [index: number]: SpeechRecognitionAlternative;
-}
-
-interface SpeechRecognitionAlternative {
-  readonly transcript: string;
-  readonly confidence: number;
-}
-
+// Type declarations for Web Speech API. lib.dom has the event, result list, result and
+// alternative types. The local error event stays because its error union is wider than the DOM one
+// and the switch in voice-input.tsx would otherwise fail the exhaustiveness lint.
 export interface SpeechRecognitionErrorEvent extends Event {
   error: string;
   message?: string;
@@ -75,10 +54,6 @@ export function getServerSnapshot(): boolean {
 }
 
 export function getSpeechRecognition(): SpeechRecognitionConstructor | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
   const speechWindow: SpeechRecognitionWindow = window;
 
   return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition ?? null;

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCompletion } from "@ai-sdk/react";
@@ -29,15 +28,14 @@ export function NutritionFacts({ recipe }: NutritionFactsProps) {
   });
 
   const handleGenerate = () => {
+    // complete() reports a failure through `error`, which the alert below shows. It does not reject.
     complete("", {
       body: {
         title: recipe.title,
         ingredients: recipe.ingredients,
         servings: recipe.servings,
       },
-    }).catch(() => {
-      toast.error("Could not generate nutrition facts. Try again.");
-    });
+    }).catch(() => {});
   };
 
   return (

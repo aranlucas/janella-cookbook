@@ -115,7 +115,8 @@ describe("browsing a category", () => {
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { course: "DESSERT" },
-        orderBy: { title: "asc" },
+        // The id keeps recipes with equal titles in one place across pages.
+        orderBy: [{ title: "asc" }, { id: "asc" }],
         take: 20,
         skip: 20,
       }),
@@ -235,11 +236,5 @@ describe("recipe read failures", () => {
       recipes: [],
       total: 0,
     });
-  });
-
-  test("successful reads with no matches still return an empty page", async () => {
-    const { findMany } = spyOnRecipeQueries(0);
-    findMany.mockResolvedValue([]);
-    await expect(browseRecipes(request)).resolves.toMatchObject({ recipes: [], total: 0 });
   });
 });

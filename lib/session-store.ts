@@ -41,7 +41,7 @@ let cachedState = DEFAULT_STATE;
 
 let memoryOnly = false;
 
-function read(): SessionState {
+export function getSessionState(): SessionState {
   if (typeof window === "undefined") {
     return DEFAULT_STATE;
   }
@@ -84,10 +84,6 @@ function write(state: SessionState): void {
   } catch {
     memoryOnly = true; // Keep working in memory if storage is unavailable.
   }
-}
-
-export function getSessionState(): SessionState {
-  return read();
 }
 
 export function setSessionState(state: SessionState): void {

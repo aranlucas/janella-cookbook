@@ -280,7 +280,7 @@ export function RecipeIntake({ initialLink }: RecipeIntakeProps) {
       data.set("source", source);
       data.set("content", source === "link" ? link : text);
 
-      if (file) {
+      if (source === "photo" && file) {
         data.set("file", file);
       }
 
@@ -423,7 +423,11 @@ export function RecipeIntake({ initialLink }: RecipeIntakeProps) {
         )}
       </div>
       {preview && review && (
-        <RecipeReview preview={preview} photoUrl={photoUrl} onBack={() => setReview(false)} />
+        <RecipeReview
+          preview={preview}
+          photoUrl={source === "photo" ? photoUrl : ""}
+          onBack={() => setReview(false)}
+        />
       )}
     </div>
   );

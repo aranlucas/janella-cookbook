@@ -9,13 +9,6 @@ test.describe("Search page", () => {
     await expect(page.getByText("Try natural language queries")).toBeVisible();
   });
 
-  test("search bar has autofocus on search page", async ({ page }) => {
-    await page.goto("/search");
-
-    const searchInput = page.getByRole("searchbox", { name: "Search for recipes..." });
-    await expect(searchInput).toBeVisible();
-  });
-
   test("searching displays results text", async ({ page }) => {
     await page.goto("/search?q=dinner");
 

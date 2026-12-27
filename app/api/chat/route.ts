@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createMCPClient } from "@ai-sdk/mcp";
 import { ResultAsync } from "neverthrow";
 import { mcpFetch } from "@/lib/mcp-fetch";
-import { MCPOAuthProvider, AuthRequiredError } from "@/lib/mcp-oauth";
+import { MCPOAuthProvider, AuthRequiredError, MCP_SERVER_URL, getBaseUrl } from "@/lib/mcp-oauth";
 import { headers } from "next/headers";
 import { chatModel } from "@/lib/ai";
 import { apiError, apiValidationError } from "@/lib/api-response";
@@ -12,15 +12,6 @@ import { getViewer } from "@/lib/session";
 import { chatRequestSchema } from "@/lib/validations";
 
 const toolFailure = z.object({ isError: z.literal(true) });
-const MCP_SERVER_URL = "https://ai-meal-planner-mcp.aranlucas.workers.dev/mcp";
-
-async function getBaseUrl(): Promise<string> {
-  const headersList = await headers();
-  const host = headersList.get("host") ?? "localhost:3000";
-  const protocol = host.includes("localhost") ? "http" : "https";
-
-  return `${protocol}://${host}`;
-}
 
 export async function POST(request: Request) {
   // The assistant spends model quota and reaches grocery tools, so it is for members only.
@@ -44,7 +35,7 @@ export async function POST(request: Request) {
   }
 
   const { messages, location } = parsed.data;
-  const baseUrl = await getBaseUrl();
+  const baseUrl = getBaseUrl(await headers());
   const authProvider = new MCPOAuthProvider(baseUrl);
 
   // The client sends the stored token and starts sign-in only when the server rejects it. Calling

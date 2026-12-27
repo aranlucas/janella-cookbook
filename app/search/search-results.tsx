@@ -49,7 +49,7 @@ export async function SearchResults({ query }: SearchResultsProps) {
         Found {total} {total === 1 ? "recipe" : "recipes"}
       </p>
       <ol className="flex flex-col">
-        {results.map(({ recipe, score, highlights }) => (
+        {results.map(({ recipe, highlights }) => (
           <li key={recipe.id} className="border-be border-border/70 last:border-be-0">
             <Link href={`/recipe/${recipe.slug}`} className="group flex gap-4 py-4 sm:gap-6">
               <div className="relative aspect-4/3 w-28 shrink-0 overflow-hidden rounded-xl bg-card sm:w-44">
@@ -75,11 +75,6 @@ export async function SearchResults({ query }: SearchResultsProps) {
                   <h2 className="line-clamp-2 font-display text-lg leading-tight font-semibold transition-colors group-hover:text-primary sm:text-2xl">
                     {recipe.title}
                   </h2>
-                  {score > 0.5 && (
-                    <span className="hidden shrink-0 text-sm text-muted-foreground sm:inline">
-                      {Math.round(score * 100)}% match
-                    </span>
-                  )}
                 </div>
 
                 {recipe.description && (

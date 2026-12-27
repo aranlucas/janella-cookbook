@@ -14,7 +14,7 @@ vi.mock("next/server", () => ({ after: vi.fn() }));
 afterEach(() => vi.restoreAllMocks());
 
 function setupTiming() {
-  vi.spyOn(prisma.recipe, "findUnique").mockResolvedValue(makeRecipe());
+  vi.spyOn(prisma.recipe, "findUnique").mockResolvedValue(makeRecipe({ cuisine: "Thai" }));
   const update = vi.spyOn(prisma.recipe, "update").mockResolvedValue(makeRecipe());
   vi.spyOn(prisma, "$executeRaw").mockResolvedValue(1);
   vi.spyOn(prisma, "$transaction").mockImplementation((run) => run(prisma));
@@ -42,4 +42,28 @@ test.each(cases)("timing update $input writes total $totalTime", async ({ input,
   expect(result.success).toBe(true);
   expect(update).toHaveBeenCalledOnce();
   expect(update.mock.calls[0]?.[0].data.totalTime).toBe(totalTime);
+});
+
+// The edit form submits "" for an emptied field. Saving it must clear the value
+// like createRecipe does; a stored "" cuisine became a nameless /categories card
+// linking to an unfiltered /?category= page.
+test("an emptied cuisine is stored as null, not an empty category", async () => {
+  const update = setupTiming();
+
+  const result = await updateRecipeAs(cook, "recipe", { cuisine: "  ", notes: "" });
+
+  expect(result.success).toBe(true);
+  expect(update.mock.calls[0]?.[0].data).toMatchObject({ cuisine: null, notes: null });
+});
+
+test("submitted text is trimmed and omitted fields are preserved", async () => {
+  const update = setupTiming();
+
+  await updateRecipeAs(cook, "recipe", { cuisine: " Thai " });
+
+  const data = update.mock.calls[0]?.[0].data;
+
+  expect(data?.cuisine).toBe("Thai");
+  expect(data?.description).toBeUndefined();
+  expect(data?.notes).toBeUndefined();
 });

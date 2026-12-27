@@ -1,6 +1,6 @@
 import type { BetterAuthPlugin } from "better-auth";
-import { APIError, createAuthMiddleware } from "better-auth/api";
-import { decodeJwt } from "jose";
+import { APIError, createAuthEndpoint, createAuthMiddleware } from "better-auth/api";
+import { createRemoteJWKSet, decodeJwt, errors, jwtVerify } from "jose";
 import { z } from "zod";
 import { genericOAuth } from "better-auth/plugins";
 
@@ -13,6 +13,78 @@ const profile = z.object({
   email_verified: z.boolean().optional(),
   picture: z.string().nullish(),
 });
+
+// OpenID Connect Back-Channel Logout 1.0, section 2.4. A nonce marks an ID token, not a logout token.
+const logoutClaims = z.object({
+  sub: z.string().min(1),
+  nonce: z.never().optional(),
+  events: z.object({ "http://schemas.openid.net/event/backchannel-logout": z.object({}) }),
+});
+
+/**
+ * Ends a cook's sessions here when they sign out of shared Auth or are banned there.
+ * Better Auth sends these notices as a provider but has no receiver for its OAuth clients.
+ */
+function backchannelLogout(clientId: string) {
+  const keys = createRemoteJWKSet(new URL(issuer + "/jwks"));
+
+  async function verify(token: string) {
+    try {
+      const { payload } = await jwtVerify(token, keys, {
+        issuer,
+        audience: clientId,
+        algorithms: ["RS256"],
+        typ: "logout+jwt",
+        requiredClaims: ["iat", "exp", "jti"],
+      });
+
+      return payload;
+    } catch (error) {
+      // An unreachable key server is an outage, not a bad token.
+      if (error instanceof errors.JOSEError && !(error instanceof errors.JWKSTimeout)) {
+        return null;
+      }
+
+      throw error;
+    }
+  }
+
+  return {
+    id: "sidequest-backchannel-logout",
+    endpoints: {
+      backchannelLogout: createAuthEndpoint(
+        "/backchannel-logout",
+        {
+          method: "POST",
+          body: z.object({ logout_token: z.string().min(1) }),
+          metadata: { allowedMediaTypes: ["application/x-www-form-urlencoded"] },
+        },
+        async (ctx) => {
+          ctx.setHeader("Cache-Control", "no-store");
+
+          const claims = logoutClaims.safeParse(await verify(ctx.body.logout_token));
+
+          if (!claims.success) {
+            throw new APIError("BAD_REQUEST", { message: "Invalid logout token." });
+          }
+
+          const { internalAdapter } = ctx.context;
+
+          const account = await internalAdapter.findAccountByKey({
+            providerId: "sidequest",
+            accountId: claims.data.sub,
+          });
+
+          if (account) {
+            await internalAdapter.deleteUserSessions(account.userId);
+          }
+
+          return ctx.json({});
+        },
+      ),
+    },
+  } satisfies BetterAuthPlugin;
+}
 
 export function sharedAuthOptions(clientId: string, clientSecret: string) {
   return {
@@ -72,6 +144,7 @@ export function sharedAuthOptions(clientId: string, clientSecret: string) {
           },
         ],
       }),
+      backchannelLogout(clientId),
       {
         id: "sidequest-verification",
         hooks: {

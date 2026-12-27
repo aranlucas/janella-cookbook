@@ -26,7 +26,7 @@ Put optional values in `.env.local`; [.env.schema](.env.schema) describes each o
 
 ### Sign-in
 
-Reading works without sign-in. To enable it, create a confidential web client in [Auth operator](https://auth.lucasarango.space/account/operator) with authorization code, PKCE, `client_secret_basic` and scopes `openid profile email`. Register exactly `<origin>/api/auth/callback/sidequest`; for local development that is `https://janella-cookbook.localhost/api/auth/callback/sidequest`, without a tunnel. Then set the four `BETTER_AUTH_*` variables. Use separate clients, secrets and databases for Preview and Production.
+Reading works without sign-in. To enable it, create a confidential web client in [Auth operator](https://auth.lucasarango.space/account/operator) with authorization code, PKCE, `client_secret_basic` and scopes `openid profile email`. Register exactly `<origin>/api/auth/callback/sidequest`; for local development that is `https://janella-cookbook.localhost/api/auth/callback/sidequest`, without a tunnel. Then set the four `BETTER_AUTH_*` variables. Use separate clients, secrets and databases for Preview and Production. Set the client's **Back-channel logout URL** to `<origin>/api/auth/backchannel-logout`. A verified logout notice from shared Auth (sign-out or ban) deletes that cook's sessions here; a browser can keep using its cached session cookie for up to 5 minutes.
 
 Public sign-up is closed: a cook needs a shared Auth account first, which an operator creates with `pnpm run create-user <email> "<name>"` in `sidequest-labs/auth`. Admins are promoted in the database: `UPDATE "user" SET role = 'admin' WHERE id = 'local-user-id';`
 

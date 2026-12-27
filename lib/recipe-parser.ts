@@ -13,12 +13,7 @@ import type { ParsedRecipe } from "@/types/recipe";
 import { model } from "./ai";
 import { ExternalApiError, RecipeParseError, AppError } from "./errors";
 import { normalizeRecipeImageUrl } from "./image-url";
-import {
-  extractYouTubeVideoId,
-  getYouTubeTranscript,
-  getYouTubeVideoMetadata,
-  type TranscriptResult,
-} from "./youtube";
+import { extractYouTubeVideoId, getYouTubeTranscript, type TranscriptResult } from "./youtube";
 
 /**
  * The router picks the model ("auto"), so assume a modest context window:
@@ -221,7 +216,6 @@ export function parseRecipeFromText(text: string): ResultAsync<ParsedRecipe, App
 
 /** Parse a fetched YouTube transcript, with the description when there is one. */
 export async function parseRecipeFromTranscript(
-  _url: string,
   transcript: TranscriptResult,
   thumbnailUrl: string,
 ): Promise<ParsedRecipe> {
@@ -255,7 +249,10 @@ export function parseRecipeFromYouTube(url: string): ResultAsync<ParsedRecipe, A
   return extractYouTubeVideoId(url).asyncAndThen((videoId) =>
     getYouTubeTranscript(videoId).andThen((transcript) =>
       attempt(
-        parseRecipeFromTranscript(url, transcript, getYouTubeVideoMetadata(videoId).thumbnailUrl),
+        parseRecipeFromTranscript(
+          transcript,
+          `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`,
+        ),
       ),
     ),
   );
