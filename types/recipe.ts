@@ -9,6 +9,9 @@ import type {
   SourceType,
 } from "@prisma/client";
 
+import type { z } from "zod";
+import type { ingredientSchema, instructionSchema } from "@/lib/validations";
+
 export type { Difficulty, Course, SourceType };
 
 export type Recipe = Readonly<PrismaRecipe>;
@@ -37,39 +40,14 @@ export interface RecipeWithRelations extends Omit<Recipe, "embedding" | "saveKey
   readonly createdBy: RecipeContributor | null;
 }
 
-export interface IngredientInput {
-  readonly quantity?: string;
-  readonly unit?: string;
-  readonly name: string;
-  readonly notes?: string;
-  readonly group?: string;
-  readonly sortOrder?: number;
-}
+export type IngredientInput = Readonly<z.infer<typeof ingredientSchema>>;
 
-export interface InstructionInput {
-  readonly text: string;
-  readonly group?: string;
-  readonly sortOrder?: number;
-  readonly duration?: number;
-  readonly imageUrl?: string;
-}
+export type InstructionInput = Readonly<z.infer<typeof instructionSchema>>;
 
-export interface RecipeInput {
-  readonly title: string;
-  readonly description?: string;
-  readonly ingredients: readonly IngredientInput[];
-  readonly instructions: readonly InstructionInput[];
-  readonly prepTime?: number;
-  readonly cookTime?: number;
-  readonly totalTime?: number;
-  readonly servings?: string;
-  readonly difficulty?: Difficulty;
-  readonly cuisine?: string;
-  readonly course?: Course;
+export interface RecipeInput extends ParsedRecipe {
   readonly tags?: readonly string[];
   readonly sourceUrl?: string;
   readonly sourceType: SourceType;
-  readonly imageUrl?: string;
   readonly notes?: string;
   readonly rating?: number;
 }

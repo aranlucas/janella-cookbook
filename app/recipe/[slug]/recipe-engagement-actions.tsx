@@ -15,10 +15,9 @@ import { cn } from "@/lib/utils";
 
 interface RecipeEngagementActionsProps {
   readonly recipe: RecipeWithRelations;
-  readonly className?: string;
 }
 
-export function RecipeEngagementActions({ recipe, className }: RecipeEngagementActionsProps) {
+export function RecipeEngagementActions({ recipe }: RecipeEngagementActionsProps) {
   const router = useRouter();
   const pathname = usePathname();
 
@@ -93,7 +92,7 @@ export function RecipeEngagementActions({ recipe, className }: RecipeEngagementA
   };
 
   return (
-    <div className={cn("grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center", className)}>
+    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
       <StartCookingButton className="col-span-2" />
 
       <Button

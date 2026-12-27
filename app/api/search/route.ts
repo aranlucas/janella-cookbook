@@ -1,37 +1,3 @@
-/**
- * POST /api/search - Hybrid semantic and keyword search for recipes
- *
- * This endpoint combines vector similarity search (when embeddings are available)
- * with traditional keyword search using Reciprocal Rank Fusion for optimal results.
- *
- * Request Body:
- * {
- *   query: string (required) - Natural language search query
- *   filters?: {
- *     cuisine?: string[] - Filter by cuisines
- *     course?: Course[] - Filter by meal courses
- *     difficulty?: Difficulty[] - Filter by difficulties
- *     maxTime?: number - Maximum total time in minutes
- *     tags?: string[] - Filter by tag slugs
- *     isFavorite?: boolean - Only the signed-in member's favorites (401 without a session)
- *   }
- *   limit?: number (default: 20, max: 100)
- *   offset?: number (default: 0)
- * }
- *
- * Response:
- * {
- *   success: true,
- *   data: {
- *     results: SearchResult[] - Recipes with relevance scores
- *     total: number - Total matching recipes
- *     query: string - Original query
- *     suggestedFilters?: string[] - Helpful filter suggestions
- *   },
- *   meta: { pagination, timestamp, version }
- * }
- */
-
 import type { NextRequest } from "next/server";
 import { ok, err, ResultAsync } from "neverthrow";
 import { hybridSearch } from "@/lib/search";

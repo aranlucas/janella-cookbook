@@ -15,8 +15,6 @@ type PrismaGlobal = typeof globalThis & {
 
 interface RetryOptions {
   readonly retryIf?: (error: ThrownValue) => boolean;
-  readonly retries?: number;
-  readonly baseDelayMs?: number;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -83,8 +81,9 @@ if (!globalForPrisma.prismaBeforeExitHookRegistered) {
 
 /** Retry only idempotent reads. The caller handles the final error. */
 export function withDatabaseRetry<T>(fn: () => Promise<T>, opts: RetryOptions = {}): Promise<T> {
-  const retries = opts.retries ?? 4; // ~0.4s, 0.8s, 1.6s, 3.2s = ~6s total, covers Railway wake-up
-  const baseDelayMs = opts.baseDelayMs ?? 400;
+  // ~0.4s, 0.8s, 1.6s, 3.2s = ~6s total, covers Railway wake-up
+  const retries = 4;
+  const baseDelayMs = 400;
 
   async function attempt(attemptNumber: number): Promise<T> {
     try {

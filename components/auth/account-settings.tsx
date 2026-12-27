@@ -57,10 +57,12 @@ function ProfileForm({ name, email }: AccountSettingsProps) {
   const onSubmit = (values: ProfileSchema) => {
     setFailure("");
     startTransition(async () => {
-      const result = await authClient.updateUser({ name: values.name });
+      // The transition is not awaited by handleSubmit, so a rejected request would reach the
+      // error boundary instead of the form.
+      const result = await authClient.updateUser({ name: values.name }).catch(() => null);
 
-      if (result.error) {
-        setFailure(result.error.message ?? "Could not save your name. Try again.");
+      if (!result || result.error) {
+        setFailure(result?.error.message ?? "Could not save your name. Try again.");
 
         return;
       }

@@ -35,32 +35,15 @@ export function normalizeRecipeImageUrl(input: string | null | undefined): strin
   return parsed.toString();
 }
 
-function toHttpsUrl(url: string): string {
-  const parsed = new URL(url);
-
-  if (parsed.protocol === "http:") {
-    parsed.protocol = "https:";
-  }
-
-  return parsed.toString();
-}
-
-/**
- * Build ordered candidates for browser rendering:
- * 1) Prefer direct HTTPS when possible.
- */
-export function buildRecipeImageCandidates(input: string | null | undefined): string[] {
+export function recipeImageSrc(input: string | null | undefined): string | null {
   const normalized = normalizeRecipeImageUrl(input);
 
   if (!normalized) {
-    return [];
+    return null;
   }
 
-  const parsed = new URL(normalized);
+  const url = new URL(normalized);
+  url.protocol = "https:";
 
-  if (parsed.protocol === "http:") {
-    return [toHttpsUrl(normalized)];
-  }
-
-  return [normalized];
+  return url.toString();
 }

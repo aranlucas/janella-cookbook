@@ -1,18 +1,16 @@
 import { Timer } from "lucide-react";
 import { groupInstructions } from "@/lib/recipe-groups";
-import { cn } from "@/lib/utils";
 import type { Instruction } from "@/types/recipe";
 
 interface InstructionStepsProps {
   readonly instructions: readonly Instruction[];
-  readonly className?: string;
 }
 
-export function InstructionSteps({ instructions, className }: InstructionStepsProps) {
+export function InstructionSteps({ instructions }: InstructionStepsProps) {
   const groups = groupInstructions(instructions);
 
   return (
-    <div className={cn("flex flex-col gap-8", className)}>
+    <div className="flex flex-col gap-8">
       {groups.map(({ name, items }) => (
         <div key={name || "ungrouped"}>
           {name && (

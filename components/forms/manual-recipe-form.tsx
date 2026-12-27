@@ -21,14 +21,6 @@ import { recipeInputSchema, recipeDraftSchema, type RecipeInputSchema } from "@/
 import { cn } from "@/lib/utils";
 import type { RecipeWithRelations, RecipeInput } from "@/types/recipe";
 
-type RecipeSubmissionInput = Readonly<
-  Omit<RecipeInputSchema, "tags" | "ingredients" | "instructions">
-> & {
-  readonly tags?: readonly string[];
-  readonly ingredients: readonly Readonly<RecipeInputSchema["ingredients"][number]>[];
-  readonly instructions: readonly Readonly<RecipeInputSchema["instructions"][number]>[];
-};
-
 interface ManualRecipeFormProps {
   readonly initialData?: RecipeWithRelations;
   readonly draft?: RecipeInputSchema;
@@ -206,14 +198,13 @@ export function ManualRecipeForm({
     }));
   };
 
-  const onSubmit = (data: RecipeSubmissionInput) => {
+  const onSubmit = (data: RecipeInputSchema) => {
     const recipeData: RecipeInput = {
       ...data,
       prepTime: data.prepTime ?? undefined,
       cookTime: data.cookTime ?? undefined,
       totalTime: data.totalTime ?? undefined,
       rating: data.rating ?? undefined,
-      tags: data.tags ? [...data.tags] : undefined,
       ingredients: data.ingredients.map((ing, idx) => ({
         ...ing,
         sortOrder: idx,

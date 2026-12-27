@@ -23,7 +23,17 @@ export function SearchBar({
 }: SearchBarProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
+  const urlQuery = searchParams.get("q") ?? "";
+  const [query, setQuery] = useState(urlQuery);
+  const [shownUrlQuery, setShownUrlQuery] = useState(urlQuery);
+
+  // Next.js keeps this component mounted when only the query string changes, such as a click on
+  // a suggestion, so follow the address instead of keeping the text from the first render.
+  if (urlQuery !== shownUrlQuery) {
+    setShownUrlQuery(urlQuery);
+    setQuery(urlQuery);
+  }
+
   const [isFocused, setIsFocused] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -33,14 +43,12 @@ export function SearchBar({
       const trimmed = query.trim();
 
       if (trimmed) {
-        // Add squish animation to button
         buttonRef.current?.classList.add("animate-squish");
         setTimeout(() => buttonRef.current?.classList.remove("animate-squish"), 400);
 
         rememberSearch(trimmed);
 
-        const target = redirectTo || "/search";
-        router.push(`${target}?q=${encodeURIComponent(trimmed)}`);
+        router.push(`${redirectTo}?q=${encodeURIComponent(trimmed)}`);
       }
     },
     [query, router, redirectTo],

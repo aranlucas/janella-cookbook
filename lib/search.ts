@@ -3,29 +3,23 @@ import { prisma } from "./prisma";
 import { readRecipePage, readRecipes, recipeRelations } from "./recipe-queries";
 import { enhanceSearchQuery, embeddingSpace, embeddingDimensions } from "./embeddings";
 import { embedSearchQuery } from "./query-embedding";
-import {
-  ExternalApiError,
-  DatabaseError,
-  thrownValueSchema,
-  toAppError,
-  type AppError,
-} from "./errors";
+import { DatabaseError, thrownValueSchema, toAppError, type AppError } from "./errors";
 import type { SearchFilters, SearchResult, RecipeWithRelations } from "@/types/recipe";
 import { Prisma } from "@prisma/client";
 
 type SearchOutput = { results: SearchResult[]; total: number };
 
-interface SemanticSearchRow {
-  id: string;
-  similarity: number;
-  total: bigint;
+/** Add the id as a last key, unless the order already ends with it. */
+function withIdTieBreaker(
+  orderBy: readonly Prisma.RecipeOrderByWithRelationInput[],
+): Prisma.RecipeOrderByWithRelationInput[] {
+  return orderBy.some((key) => "id" in key) ? [...orderBy] : [...orderBy, { id: "asc" }];
 }
 
-interface CountResult {
-  count: bigint;
+/** Order all matches, not just one page. Without it, matches keep their search order. */
+export interface SearchOptions {
+  readonly orderBy?: readonly Prisma.RecipeOrderByWithRelationInput[];
 }
-
-type CountResultRows = [CountResult];
 
 interface EmbeddingAvailability {
   readonly available: boolean;
@@ -66,6 +60,16 @@ function buildFilterConditions(filters: SearchFilters): Prisma.Sql[] {
     conditions.push(Prisma.sql`r.difficulty::text IN (${Prisma.join(filters.difficulty)})`);
   }
 
+  if (filters.tags && filters.tags.length > 0) {
+    // "A" is the recipe and "B" the tag in Prisma's implicit many-to-many table.
+    conditions.push(
+      Prisma.sql`EXISTS (
+        SELECT 1 FROM "_RecipeToTag" rt JOIN "Tag" t ON t.id = rt."B"
+        WHERE rt."A" = r.id AND t.slug IN (${Prisma.join(filters.tags)})
+      )`,
+    );
+  }
+
   if (filters.maxTime !== undefined && filters.maxTime > 0) {
     const maxTime = Math.floor(Math.abs(filters.maxTime));
     conditions.push(Prisma.sql`r."totalTime" <= ${maxTime}`);
@@ -78,32 +82,6 @@ function buildFilterConditions(filters: SearchFilters): Prisma.Sql[] {
   }
 
   return conditions;
-}
-
-export function semanticSearch(
-  query: string,
-  filters: SearchFilters = {},
-  limit = 20,
-  offset = 0,
-): ResultAsync<SearchOutput, AppError> {
-  const enhancedQuery = enhanceSearchQuery(query);
-
-  return embedSearchQuery(enhancedQuery)
-    .mapErr(
-      (error) =>
-        new ExternalApiError(
-          "ZeroRouter",
-          "Failed to generate embedding for search query",
-          thrownValueSchema.parse(error),
-        ),
-    )
-    .andThen((queryEmbedding) =>
-      ResultAsync.fromPromise(
-        semanticSearchWithEmbedding(queryEmbedding, query, filters, limit, offset),
-        (error) =>
-          error instanceof DatabaseError ? error : toAppError(thrownValueSchema.parse(error)),
-      ),
-    );
 }
 
 // Measured on production recipes with bge-m3: unrelated queries peak at 0.42, food queries at 0.51 to 0.63.
@@ -128,53 +106,6 @@ function semanticMatches(queryEmbedding: readonly number[], filters: SearchFilte
     ) AS candidates
     WHERE similarity > ${MIN_SIMILARITY}
   `;
-}
-
-async function semanticSearchWithEmbedding(
-  queryEmbedding: readonly number[],
-  query: string,
-  filters: SearchFilters,
-  limit: number,
-  offset: number,
-): Promise<SearchOutput> {
-  const matches = semanticMatches(queryEmbedding, filters);
-
-  let results: SemanticSearchRow[];
-
-  try {
-    results = await prisma.$queryRaw`
-      SELECT id, similarity, COUNT(*) OVER () AS total
-      FROM (${matches}) AS matches
-      ORDER BY similarity DESC, id
-      LIMIT ${limit}
-      OFFSET ${offset}
-    `;
-  } catch (error) {
-    throw new DatabaseError("semantic search", String(error));
-  }
-
-  let total = Number(results[0]?.total ?? 0);
-
-  // An empty page beyond the last match has no row to carry the window count.
-  if (!results.length && (offset > 0 || limit === 0)) {
-    try {
-      const [row] = await prisma.$queryRaw<CountResultRows>`
-        SELECT COUNT(*) AS count FROM (${matches}) AS matches
-      `;
-
-      total = Number(row.count);
-    } catch (error) {
-      throw new DatabaseError("count query", String(error));
-    }
-  }
-
-  return {
-    results: await loadResults(
-      results.map(({ id, similarity }) => ({ id, score: similarity })),
-      query,
-    ),
-    total,
-  };
 }
 
 /** Load the recipes on one page of a ranking, in ranked order. */
@@ -205,9 +136,12 @@ export function keywordSearch(
   filters: SearchFilters = {},
   limit = 20,
   offset = 0,
+  options: SearchOptions = {},
 ): ResultAsync<SearchOutput, AppError> {
-  return ResultAsync.fromPromise(keywordSearchImpl(query, filters, limit, offset), (error) =>
-    error instanceof DatabaseError ? error : toAppError(thrownValueSchema.parse(error)),
+  return ResultAsync.fromPromise(
+    keywordSearchImpl(query, filters, limit, offset, options),
+    (error) =>
+      error instanceof DatabaseError ? error : toAppError(thrownValueSchema.parse(error)),
   );
 }
 
@@ -218,40 +152,22 @@ function keywordMatches(query: string, filters: SearchFilters): Prisma.RecipeWhe
     ...(filters.cuisine?.length ? [{ cuisine: { in: [...filters.cuisine] } }] : []),
     ...(filters.course?.length ? [{ course: { in: [...filters.course] } }] : []),
     ...(filters.difficulty?.length ? [{ difficulty: { in: [...filters.difficulty] } }] : []),
+    ...(filters.tags?.length ? [{ tags: { some: { slug: { in: [...filters.tags] } } } }] : []),
     ...(filters.maxTime ? [{ totalTime: { lte: filters.maxTime } }] : []),
     ...(filters.favoritedBy ? [{ favoritedBy: { some: { userId: filters.favoritedBy } } }] : []),
   ];
 
-  return searchTerms.length === 0
-    ? filterConditions.length > 0
-      ? { AND: filterConditions }
-      : {}
-    : {
-        AND: [
-          {
-            AND: searchTerms.map((term) => ({
-              OR: [
-                {
-                  title: { contains: term, mode: "insensitive" as const },
-                },
-                {
-                  description: {
-                    contains: term,
-                    mode: "insensitive" as const,
-                  },
-                },
-                {
-                  searchText: {
-                    contains: term,
-                    mode: "insensitive" as const,
-                  },
-                },
-              ],
-            })),
-          },
-          ...filterConditions,
-        ],
-      };
+  // An empty AND list matches every recipe, so no terms and no filters need no special case.
+  return {
+    AND: [
+      ...searchTerms.map((term) => ({
+        OR: (["title", "description", "searchText"] as const).map((field) => ({
+          [field]: { contains: term, mode: "insensitive" as const },
+        })),
+      })),
+      ...filterConditions,
+    ],
+  };
 }
 
 async function keywordSearchImpl(
@@ -259,6 +175,7 @@ async function keywordSearchImpl(
   filters: SearchFilters,
   limit: number,
   offset: number,
+  options: SearchOptions = {},
 ): Promise<SearchOutput> {
   const where = keywordMatches(query, filters);
 
@@ -269,7 +186,7 @@ async function keywordSearchImpl(
       omit: { saveKey: true },
       take: limit,
       skip: offset,
-      orderBy: keywordOrder,
+      orderBy: options.orderBy ? withIdTieBreaker(options.orderBy) : keywordOrder,
     }),
   );
 
@@ -289,13 +206,15 @@ export function hybridSearch(
   filters: SearchFilters = {},
   limit = 20,
   offset = 0,
+  options: SearchOptions = {},
 ): ResultAsync<SearchOutput, AppError> {
   if (!query || query.trim().length === 0) {
-    return keywordSearch(query, filters, limit, offset);
+    return keywordSearch(query, filters, limit, offset, options);
   }
 
-  return ResultAsync.fromPromise(hybridSearchImpl(query, filters, limit, offset), (error) =>
-    toAppError(thrownValueSchema.parse(error)),
+  return ResultAsync.fromPromise(
+    hybridSearchImpl(query, filters, limit, offset, options),
+    (error) => toAppError(thrownValueSchema.parse(error)),
   );
 }
 
@@ -304,6 +223,7 @@ async function hybridSearchImpl(
   filters: SearchFilters,
   limit: number,
   offset: number,
+  options: SearchOptions,
 ): Promise<SearchOutput> {
   // Before backfill or after an edit, ranking a limited set would truncate keyword pages.
   const [candidates] = await prisma.$queryRaw<AvailabilityRows>`
@@ -316,7 +236,7 @@ async function hybridSearchImpl(
   `.catch(() => [{ available: false }]);
 
   if (!candidates.available) {
-    return keywordSearchImpl(query, filters, limit, offset);
+    return keywordSearchImpl(query, filters, limit, offset, options);
   }
 
   const semanticRanking = await rankSemantically(query, filters);
@@ -324,7 +244,7 @@ async function hybridSearchImpl(
   if (semanticRanking.isErr()) {
     console.warn("Semantic search failed, using keyword only");
 
-    return keywordSearchImpl(query, filters, limit, offset);
+    return keywordSearchImpl(query, filters, limit, offset, options);
   }
 
   const keywordRanking = await readRecipes(() =>
@@ -346,9 +266,26 @@ async function hybridSearchImpl(
     }
   }
 
-  const page = Array.from(scores, ([id, score]) => ({ id, score }))
-    .toSorted((a, b) => b.score - a.score)
-    .slice(offset, offset + limit);
+  const ranked = Array.from(scores, ([id, score]) => ({ id, score })).toSorted(
+    (a, b) => b.score - a.score,
+  );
+
+  // A requested order applies to every match before the page is cut, so pages continue each other.
+  const { orderBy } = options;
+
+  const ordered = orderBy
+    ? await readRecipes(() =>
+        prisma.recipe.findMany({
+          where: { id: { in: ranked.map(({ id }) => id) } },
+          select: { id: true },
+          orderBy: withIdTieBreaker(orderBy),
+        }),
+      )
+    : null;
+
+  const page = (
+    ordered ? ordered.map(({ id }) => ({ id, score: scores.get(id) ?? 0 })) : ranked
+  ).slice(offset, offset + limit);
 
   return { results: await loadResults(page, query), total: scores.size };
 }

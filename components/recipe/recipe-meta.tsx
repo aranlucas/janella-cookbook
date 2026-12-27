@@ -3,15 +3,11 @@
 import Link from "next/link";
 import { Star } from "lucide-react";
 import { scaleServings } from "@/lib/scale-recipe";
-import { cn, formatMinutes } from "@/lib/utils";
+import { capitalize, cn, formatMinutes } from "@/lib/utils";
 import { useRecipeScale } from "./recipe-scale-context";
 import type { Difficulty, Course } from "@/types/recipe";
 
 const starSlots = ["star-1", "star-2", "star-3", "star-4", "star-5"];
-
-function capitalize(value: string) {
-  return value.charAt(0) + value.slice(1).toLowerCase();
-}
 
 interface Fact {
   readonly label: string;

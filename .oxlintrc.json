@@ -6,7 +6,6 @@
     "./node_modules/@aranlucas/oxforge/configs/vitest.json",
     "./node_modules/@aranlucas/oxforge/configs/tailwind.json"
   ],
-  "plugins": ["import", "jsx-a11y", "nextjs", "react", "typescript", "unicorn"],
   "env": {
     "browser": true,
     "node": true,
@@ -21,9 +20,7 @@
     }
   },
   "ignorePatterns": [
-    ".next/**",
     "out/**",
-    "build/**",
     "next-env.d.ts",
     "**/node_modules/**",
     "**/dist/**",

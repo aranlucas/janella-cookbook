@@ -21,24 +21,21 @@ export function ShoppingListDrawer() {
 
   const checkedCount = items.filter((i) => i.checked).length;
 
-  const grouped = items.reduce<Record<string, (typeof items)[number][]>>((acc, item) => {
+  // A Map, not an object: a recipe titled "constructor" must not collide with Object.prototype.
+  const grouped = items.reduce((acc, item) => {
     const key = item.recipeTitle ?? "Other";
+    const group = acc.get(key) ?? [];
 
-    if (!acc[key]) {
-      acc[key] = [];
-    }
-
-    acc[key].push(item);
+    group.push(item);
+    acc.set(key, group);
 
     return acc;
-  }, {});
+  }, new Map<string, (typeof items)[number][]>());
 
   return (
     <Sheet>
       <SheetTrigger
-        className={cn(
-          "relative inline-flex size-9 items-center justify-center rounded-md text-sm font-medium transition-colors hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
-        )}
+        className="relative inline-flex size-9 items-center justify-center rounded-md text-sm font-medium transition-colors hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         aria-label="Shopping list"
       >
         <ShoppingCart className="size-5" />
@@ -71,7 +68,7 @@ export function ShoppingListDrawer() {
           </div>
         ) : (
           <div className="flex-1 overflow-y-auto px-4">
-            {Object.entries(grouped).map(([recipeName, groupItems]) => (
+            {[...grouped].map(([recipeName, groupItems]) => (
               <div key={recipeName} className="mbe-4">
                 <h4 className="mbe-2 font-sans text-sm font-semibold tracking-normal text-foreground">
                   {recipeName}

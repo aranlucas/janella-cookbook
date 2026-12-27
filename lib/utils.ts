@@ -18,3 +18,8 @@ export function initial(name: string): string {
 
   return (first?.segment ?? "").toUpperCase();
 }
+
+/** "EASY" becomes "Easy". */
+export function capitalize(value: string): string {
+  return value.charAt(0) + value.slice(1).toLowerCase();
+}

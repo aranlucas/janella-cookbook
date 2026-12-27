@@ -24,7 +24,6 @@ export function Header() {
       <div className="container flex h-14 items-center gap-2 sm:h-16">
         <Logo />
 
-        {/* Desktop Navigation */}
         <nav aria-label="Main" className="ms-10 hidden items-center gap-7 lg:flex">
           {navItems.map((item) => (
             <NavLink key={item.href} href={item.href}>

@@ -50,21 +50,15 @@ const recipeSummarySelect = {
 
 export type RecipeSummary = Prisma.RecipeGetPayload<{ select: typeof recipeSummarySelect }>;
 
-type RecipeOrderBy = Readonly<Prisma.RecipeOrderByWithRelationInput>;
-
 export type RecipeListOptions = Readonly<Partial<RecipeListInput>> & {
-  readonly orderBy?: RecipeOrderBy | readonly RecipeOrderBy[];
+  readonly orderBy?:
+    | Prisma.RecipeOrderByWithRelationInput
+    | Prisma.RecipeOrderByWithRelationInput[];
   /** Member ID: only recipes this member has favorited. */
   readonly favoritedBy?: string;
   /** Member ID: only recipes this member shared. */
   readonly createdById?: string;
 };
-
-function isOrderByList(
-  value: RecipeOrderBy | readonly RecipeOrderBy[] | undefined,
-): value is readonly RecipeOrderBy[] {
-  return Array.isArray(value);
-}
 
 export interface RecipeList<T> {
   readonly recipes: readonly T[];
@@ -145,12 +139,7 @@ export async function listRecipes(
     where.totalTime = { lte: options.maxTime };
   }
 
-  const orderBy: Prisma.RecipeOrderByWithRelationInput | Prisma.RecipeOrderByWithRelationInput[] =
-    options.orderBy === undefined
-      ? [{ createdAt: "desc" as const }, { id: "desc" as const }]
-      : isOrderByList(options.orderBy)
-        ? options.orderBy.map((item) => ({ ...item }))
-        : { ...options.orderBy };
+  const orderBy = options.orderBy ?? [{ createdAt: "desc" as const }, { id: "desc" as const }];
 
   const query = {
     where,

@@ -2,7 +2,18 @@
 
 import { useEffect, useState } from "react";
 
-function isWakingUp(error: Error): boolean {
+// Same value as DATABASE_UNAVAILABLE_DIGEST. Importing it would pull server error code into the client.
+const DATABASE_UNAVAILABLE_DIGEST = "DATABASE_UNAVAILABLE";
+
+interface RouteError extends Error {
+  digest?: string;
+}
+
+function isWakingUp(error: RouteError): boolean {
+  if (error.digest === DATABASE_UNAVAILABLE_DIGEST) {
+    return true;
+  }
+
   const message = error.message.toLowerCase();
 
   return [
@@ -15,7 +26,7 @@ function isWakingUp(error: Error): boolean {
   ].some((fragment) => message.includes(fragment));
 }
 
-export function useDatabaseRetry(error: Error, reset: () => void) {
+export function useDatabaseRetry(error: RouteError, reset: () => void) {
   const wakingUp = isWakingUp(error);
   const [countdown, setCountdown] = useState(3);
 

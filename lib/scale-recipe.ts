@@ -1,5 +1,8 @@
 // Quantity libraries return a number. This keeps what the cook wrote around it: ranges, trailing
 // text, and fractions or decimals. The forms match the ones lib/imports/ingredient-line.ts saves.
+/** The most servings the scaler accepts; amounts above it are left as written. */
+export const MAX_SERVINGS = 1000;
+
 const GLYPHS = new Map([
   ["⅛", 1 / 8],
   ["⅙", 1 / 6],

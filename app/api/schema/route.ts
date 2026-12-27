@@ -1,19 +1,5 @@
-/**
- * GET /api/schema - API schema and capabilities documentation
- *
- * This endpoint provides machine-readable documentation of the API,
- * making it easy for LLMs and programmatic clients to understand
- * the available endpoints, their parameters, and response formats.
- *
- * Response includes:
- * - API version and metadata
- * - List of all available endpoints
- * - Data schemas for Recipe, Ingredient, Instruction, Tag
- * - Valid enum values for Course, Difficulty, SourceType
- * - Filter options and constraints
- */
-
 import { NextResponse } from "next/server";
+import { RECIPE_SORT_FIELDS, courseValues } from "@/lib/validations";
 
 const API_SCHEMA = {
   version: "1.0",
@@ -44,17 +30,7 @@ const API_SCHEMA = {
           sort: {
             type: "string",
             default: "createdAt",
-            enum: [
-              "createdAt",
-              "updatedAt",
-              "title",
-              "prepTime",
-              "cookTime",
-              "totalTime",
-              "rating",
-              "cookCount",
-              "lastCooked",
-            ],
+            enum: [...RECIPE_SORT_FIELDS],
             description: "Field to sort by",
           },
           order: {
@@ -69,18 +45,7 @@ const API_SCHEMA = {
           },
           course: {
             type: "string",
-            enum: [
-              "BREAKFAST",
-              "LUNCH",
-              "DINNER",
-              "APPETIZER",
-              "SIDE",
-              "DESSERT",
-              "SNACK",
-              "DRINK",
-              "SAUCE",
-              "BREAD",
-            ],
+            enum: [...courseValues],
             description: "Filter by meal course",
           },
           difficulty: {
@@ -139,7 +104,7 @@ const API_SCHEMA = {
           version: "string",
         },
       },
-      errors: [{ status: 404, code: "NOT_FOUND", description: "Recipe not found" }],
+      errors: [{ status: 404, code: "RECIPE_NOT_FOUND", description: "Recipe not found" }],
     },
     {
       path: "/api/search",
@@ -215,7 +180,9 @@ const API_SCHEMA = {
           courses: "Course[]",
           difficulties: "Difficulty[]",
           tags: "Tag[]",
-          timeRanges: "{ min: number, max: number }",
+          timeRange: "{ min: number, max: number }",
+          counts:
+            "{ total: number, favorites: number, byCourse: Record<Course, number>, byDifficulty: Record<Difficulty, number> }",
         },
       },
     },
@@ -320,18 +287,7 @@ const API_SCHEMA = {
   },
 
   enums: {
-    Course: [
-      "BREAKFAST",
-      "LUNCH",
-      "DINNER",
-      "APPETIZER",
-      "SIDE",
-      "DESSERT",
-      "SNACK",
-      "DRINK",
-      "SAUCE",
-      "BREAD",
-    ],
+    Course: [...courseValues],
     Difficulty: ["EASY", "MEDIUM", "HARD", "EXPERT"],
     SourceType: ["URL_IMPORT", "MANUAL", "NATURAL_LANGUAGE", "PHOTO", "API"],
   },

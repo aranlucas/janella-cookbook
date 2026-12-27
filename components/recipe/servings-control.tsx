@@ -4,6 +4,7 @@ import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MAX_SERVINGS } from "@/lib/scale-recipe";
 import { useRecipeScale } from "./recipe-scale-context";
 
 /** Changes the servings for this visit only. The saved recipe stays as written. */
@@ -15,6 +16,10 @@ export function ServingsControl() {
   }
 
   const current = base * factor;
+  const typed = Number(servings);
+
+  const outOfRange =
+    servings.trim() !== "" && (Number.isNaN(typed) || typed <= 0 || typed > MAX_SERVINGS);
 
   return (
     <div className="no-print mbe-3 flex flex-col gap-2">
@@ -36,7 +41,10 @@ export function ServingsControl() {
           type="number"
           inputMode="decimal"
           min={0}
+          max={MAX_SERVINGS}
           step="any"
+          aria-invalid={outOfRange || undefined}
+          aria-describedby={outOfRange ? "recipe-servings-hint" : undefined}
           value={servings}
           onChange={(event) => setServings(event.target.value)}
           className="h-10 w-20 text-center"
@@ -45,7 +53,8 @@ export function ServingsControl() {
           variant="outline"
           size="icon-lg"
           aria-label="More servings"
-          onClick={() => setServings(String(Math.floor(current) + 1))}
+          disabled={current >= MAX_SERVINGS}
+          onClick={() => setServings(String(Math.min(MAX_SERVINGS, Math.floor(current) + 1)))}
         >
           <Plus aria-hidden="true" />
         </Button>
@@ -55,6 +64,11 @@ export function ServingsControl() {
           </Button>
         )}
       </div>
+      {outOfRange && (
+        <p id="recipe-servings-hint" className="text-sm text-destructive">
+          Enter between 1 and {MAX_SERVINGS} servings. Amounts show the original recipe until then.
+        </p>
+      )}
       {factor !== 1 && (
         <p className="text-sm text-muted-foreground">
           Amounts are rounded. Steps and times are for the original recipe.

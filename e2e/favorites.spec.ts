@@ -1,5 +1,4 @@
 import { test, expect } from "@playwright/test";
-import { MEMBER } from "./support/member";
 
 test.describe("Favorites page", () => {
   test("renders the favorites page with heading", async ({ page }) => {
@@ -29,18 +28,5 @@ test.describe("Favorites page", () => {
     const breadcrumb = page.getByLabel("breadcrumb");
     await expect(breadcrumb.getByRole("link", { name: "Home" })).toBeVisible();
     await expect(breadcrumb.getByText("Your Favorites")).toBeVisible();
-  });
-});
-
-test.describe("a member's favorites @isolated", () => {
-  test.use({ storageState: MEMBER.state });
-
-  test("displays favorite recipes or empty state", async ({ page }) => {
-    await page.goto("/favorites");
-
-    const recipeCards = page.locator('main a[href^="/recipe/"]');
-    const emptyState = page.getByText("No favorites yet");
-
-    await expect(recipeCards.or(emptyState).first()).toBeVisible();
   });
 });

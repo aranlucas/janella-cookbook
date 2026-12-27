@@ -16,7 +16,6 @@ test.describe("Home page", () => {
     const header = page.locator("header");
     await expect(header).toBeVisible();
 
-    // Desktop nav links
     await expect(header.getByRole("link", { name: "Recipes" })).toHaveAttribute("href", "/");
   });
 
@@ -40,7 +39,6 @@ test.describe("Home page", () => {
       "/privacy",
     );
 
-    // Copyright with current year
     const year = new Date().getFullYear().toString();
     await expect(footer.getByText(new RegExp(`© ${year}`))).toBeVisible();
   });

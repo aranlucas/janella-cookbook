@@ -9,10 +9,9 @@ import type { Ingredient } from "@/types/recipe";
 
 interface IngredientListProps {
   readonly ingredients: readonly Ingredient[];
-  readonly className?: string;
 }
 
-export function IngredientList({ ingredients, className }: IngredientListProps) {
+export function IngredientList({ ingredients }: IngredientListProps) {
   const [checked, setChecked] = useState<Set<string>>(new Set());
 
   const toggleIngredient = (id: string) => {
@@ -30,7 +29,7 @@ export function IngredientList({ ingredients, className }: IngredientListProps) 
   const groups = groupByHeading(ingredients);
 
   return (
-    <div className={cn("flex flex-col gap-5", className)}>
+    <div className="flex flex-col gap-5">
       {groups.map(({ name, items }) => (
         <div key={name || "ungrouped"}>
           {name && (

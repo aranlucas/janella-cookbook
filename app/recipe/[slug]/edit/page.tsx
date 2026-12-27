@@ -90,7 +90,6 @@ export default async function EditRecipePage({ params }: PageProps) {
       ]}
       title="Edit Recipe"
       description="Update details, ingredients, and steps. Changes are saved when you press Update Recipe."
-      contentClassName="py-5 sm:py-7"
     >
       <ManualRecipeForm initialData={recipe} />
     </AppLayout>

@@ -3,6 +3,7 @@ import { BlockList, isIP } from "node:net";
 import http from "node:http";
 import https from "node:https";
 import { RecipeParseError } from "@/lib/errors";
+import { decodeBody } from "@/lib/imports/decode-body";
 
 const blocked = new BlockList();
 
@@ -127,7 +128,9 @@ export function fetchRecipeSource(input: string): Promise<string> {
 
             chunks.push(chunk);
           });
-          res.on("end", () => resolve({ body: Buffer.concat(chunks).toString("utf8") }));
+          res.on("end", () =>
+            resolve({ body: decodeBody(Buffer.concat(chunks), res.headers["content-type"]) }),
+          );
           res.on("error", reject);
         },
       );

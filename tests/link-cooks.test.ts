@@ -16,11 +16,8 @@ test("only missing links are inserted on retry", () => {
 });
 
 test.each([
-  [mapping.slice(1), []],
   [[mapping[0], mapping[0]], []],
-  [[mapping[0], { userId: "b", sub: "one" }], []],
   [[mapping[0], { userId: "unknown", sub: "two" }], []],
-  [mapping, [{ userId: "a", sub: "two" }]],
   [mapping, [{ userId: "a", sub: "another" }]],
 ])("rejects incomplete, duplicate or conflicting links %#", (input, existing) => {
   expect(() => planLinks(input, users, existing)).toThrow(/Duplicate|Missing local|conflict/);

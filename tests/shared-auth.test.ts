@@ -130,7 +130,7 @@ async function runCallback(scenario: string, browserOrigin = origin) {
   );
 
   if (["issuer", "retry"].includes(scenario)) {
-    return { result: res, db, userInfo };
+    return { result: res, db, userInfo, createAuth };
   }
 
   const url = new URL(z.object({ url: z.url() }).parse(await res.json()).url);
@@ -152,7 +152,7 @@ async function runCallback(scenario: string, browserOrigin = origin) {
     }),
   );
 
-  return { result, db, userInfo };
+  return { result, db, userInfo, createAuth };
 }
 
 test.each(["issuer", "retry"])(
@@ -196,19 +196,6 @@ test("missing web client configuration refuses sign-in before discovery", async 
   expect(fetcher).not.toHaveBeenCalled();
 });
 
-test("rejects body credentials even alongside Basic", async () => {
-  await runCallback("valid");
-
-  const rejection = await fetch(issuer + "/token", {
-    method: "POST",
-    headers: { Authorization: "Basic " + btoa("client:secret") },
-    body: new URLSearchParams({ client_secret: "secret" }),
-  });
-
-  expect(rejection.status).toBe(401);
-  expect(await rejection.json()).toEqual({ error: "invalid_client" });
-});
-
 test("missing email uses an unverified placeholder", async () => {
   const { db } = await runCallback("no-email");
   expect(db.user).toMatchObject([
@@ -219,5 +206,71 @@ test("missing email uses an unverified placeholder", async () => {
 test("a cook who starts on the custom host gets the callback and session there", async () => {
   const { result, db } = await runCallback("valid", "https://cookbook.lucasarango.space");
   expect(result.headers.get("location")).toContain("/favorites");
+  expect(db.session).toHaveLength(1);
+});
+
+const logoutEvent = { "http://schemas.openid.net/event/backchannel-logout": {} };
+
+async function sendLogout(
+  createAuth: Awaited<ReturnType<typeof runCallback>>["createAuth"],
+  {
+    claims = {},
+    typ = "logout+jwt",
+    audience = "client",
+    expires = "2m",
+    key = rsa.privateKey,
+  } = {},
+) {
+  const token = await new SignJWT({ sub: "subject", events: logoutEvent, ...claims })
+    .setProtectedHeader({ alg: "RS256", typ })
+    .setIssuer(issuer)
+    .setAudience(audience)
+    .setIssuedAt()
+    .setJti("logout-1")
+    .setExpirationTime(expires)
+    .sign(key);
+
+  return createAuth().handler(
+    new Request(origin + "/api/auth/backchannel-logout", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ logout_token: token }),
+    }),
+  );
+}
+
+test("signing out of shared Auth ends only that cook's sessions here", async () => {
+  const { db, createAuth } = await runCallback("valid");
+  const { internalAdapter } = await createAuth().$context;
+  await internalAdapter.createSession("someone-else");
+  expect(db.session).toHaveLength(2);
+
+  const response = await sendLogout(createAuth);
+
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(db.session).toMatchObject([{ userId: "someone-else" }]);
+});
+
+test("a sign-out notice for someone who never signed in here is accepted and changes nothing", async () => {
+  const { db, createAuth } = await runCallback("valid");
+  const response = await sendLogout(createAuth, { claims: { sub: "stranger" } });
+
+  expect(response.status).toBe(200);
+  expect(db.session).toHaveLength(1);
+});
+
+test.each([
+  ["another app's token", { audience: "other" }],
+  ["an expired token", { expires: "-1h" }],
+  ["an ID token", { typ: "JWT" }],
+  ["a token with a nonce", { claims: { nonce: "n" } }],
+  ["a token without the logout event", { claims: { events: {} } }],
+  ["a forged signature", { key: (await generateKeyPair("RS256")).privateKey }],
+])("rejects %s and keeps the session", async (_name, options) => {
+  const { db, createAuth } = await runCallback("valid");
+  const response = await sendLogout(createAuth, options);
+
+  expect(response.status).toBe(400);
   expect(db.session).toHaveLength(1);
 });

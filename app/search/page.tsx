@@ -6,17 +6,18 @@ import { EmptyState, RecipeGridSkeleton } from "@/components/layout/page-state";
 import { SearchResults } from "./search-results";
 import { SearchDiscovery } from "@/components/search/search-discovery";
 import type { Metadata } from "next";
+import { firstParam } from "@/lib/recipe-browse";
 import { createPageMetadata } from "@/lib/metadata";
 
 export const dynamic = "force-dynamic";
 
 interface PageProps {
-  readonly searchParams: Promise<{ readonly q?: string }>;
+  readonly searchParams: Promise<{ readonly q?: string | string[] }>;
 }
 
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
   const params = await searchParams;
-  const query = params.q;
+  const query = firstParam(params.q);
   const querySuffix = query ? `?q=${encodeURIComponent(query)}` : "";
 
   return createPageMetadata({
@@ -26,13 +27,9 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
   });
 }
 
-function SearchResultsSkeleton() {
-  return <RecipeGridSkeleton count={8} />;
-}
-
 export default async function SearchPage({ searchParams }: PageProps) {
   const params = await searchParams;
-  const query = params.q ?? "";
+  const query = firstParam(params.q) ?? "";
 
   return (
     <AppLayout
@@ -57,7 +54,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
           <p className="mbe-4 text-sm text-muted-foreground">
             Showing results for &quot;{query}&quot;
           </p>
-          <Suspense fallback={<SearchResultsSkeleton />}>
+          <Suspense fallback={<RecipeGridSkeleton />}>
             <SearchResults query={query} />
           </Suspense>
         </div>

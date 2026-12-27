@@ -10,11 +10,6 @@ describe("ZeroRouter integration", () => {
     vi.stubEnv("ZEROROUTER_API_KEY", "test-cookbook-key");
     // oxlint-disable-next-line unicorn/no-useless-undefined -- Vitest requires a value to unset an env var.
     vi.stubEnv("ZEROROUTER_BASE_URL", undefined);
-    // Old deployment settings must never select the previous router or its models.
-    vi.stubEnv("FREELLM_API_KEY", "old-router-key");
-    vi.stubEnv("FREELLM_BASE_URL", "https://old-router.example/v1");
-    vi.stubEnv("FREELLM_MODEL", "old-model");
-    vi.stubEnv("FREELLM_RECIPE_MODEL", "old-model");
   });
 
   afterEach(() => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
+import type { UIMessage } from "ai";
 import Image from "next/image";
 import {
   Attachment,
@@ -24,9 +25,7 @@ import {
 import {
   PromptInput,
   PromptInputActionAddAttachments,
-  PromptInputActionMenu,
   PromptInputActionMenuContent,
-  PromptInputActionMenuItem,
   PromptInputActionMenuTrigger,
   PromptInputBody,
   PromptInputButton,
@@ -38,14 +37,18 @@ import {
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
 import { usePromptInputAttachments } from "@/components/ai-elements/prompt-input-context";
-import { DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import { Suggestion, Suggestions } from "@/components/ai-elements/suggestion";
 import { Loader } from "@/components/ai-elements/loader";
 import { VoiceInput } from "@/components/chatbot/voice-input";
 import { MessageContextMenu } from "@/components/chatbot/message-context-menu";
 import { quickActions } from "@/components/chatbot/quick-actions";
-import { hapticLight, hapticSuccess } from "@/lib/haptics";
-import { jsonValueSchema, readJsonObject, readJsonString } from "@/lib/json";
+import { haptic } from "@/lib/haptics";
+import { handleChatError } from "@/components/chatbot/chat-errors";
 import { Camera, CookingPot, Flame, MapPin, MapPinOff, Leaf, UtensilsCrossed } from "lucide-react";
 import { useCallback, useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
@@ -81,19 +84,6 @@ interface ChatInterfaceProps {
   readonly recipeContext?: RecipeContext;
 }
 
-interface TextPart {
-  type: "text";
-  text: string;
-}
-
-interface FilePart {
-  type: "file";
-  url: string;
-  mediaType: string;
-}
-
-type MessagePart = TextPart | FilePart;
-
 const PromptInputAttachmentsDisplay = () => {
   const attachments = usePromptInputAttachments();
 
@@ -102,7 +92,7 @@ const PromptInputAttachmentsDisplay = () => {
   }
 
   return (
-    <Attachments variant="inline">
+    <Attachments>
       {attachments.files.map((attachment) => (
         <Attachment
           data={attachment}
@@ -117,9 +107,60 @@ const PromptInputAttachmentsDisplay = () => {
   );
 };
 
+// Opens the camera and adds the picture to the message, the same as a chosen file.
+function TakePhotoMenuItem() {
+  const attachments = usePromptInputAttachments();
+
+  const handleCameraCapture = useCallback(() => {
+    haptic("light");
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.capture = "environment";
+    input.addEventListener(
+      "change",
+      () => {
+        if (input.files && input.files.length > 0) {
+          attachments.add(input.files);
+        }
+      },
+      { once: true },
+    );
+
+    input.click();
+  }, [attachments]);
+
+  return (
+    <DropdownMenuItem onClick={handleCameraCapture}>
+      <Camera className="me-2 size-4" />
+      Take a photo
+    </DropdownMenuItem>
+  );
+}
+
+// A photo alone is a message. While a reply streams, the button stops it.
+interface ChatSubmitProps {
+  readonly hasText: boolean;
+  readonly isLoading: boolean;
+  readonly status: ReturnType<typeof useChat>["status"];
+  readonly onStop: () => void;
+}
+
+function ChatSubmit({ hasText, isLoading, status, onStop }: ChatSubmitProps) {
+  const { files } = usePromptInputAttachments();
+
+  return (
+    <PromptInputSubmit
+      disabled={!isLoading && !hasText && files.length === 0}
+      status={status}
+      onStop={onStop}
+      className="bg-linear-to-br from-primary to-primary/85 text-white shadow-sm transition hover:from-primary/95 hover:to-primary/80 hover:shadow-md disabled:from-muted disabled:to-muted disabled:text-foreground/30 disabled:shadow-none"
+    />
+  );
+}
+
 function useChatLocation() {
   const [location, setLocation] = useState<LocationData | null>(null);
-  const [locationEnabled, setLocationEnabled] = useState(false);
   const [locationLoading, setLocationLoading] = useState(false);
 
   const requestLocation = useCallback(() => {
@@ -140,7 +181,6 @@ function useChatLocation() {
         };
 
         setLocation(locationData);
-        setLocationEnabled(true);
         setLocationLoading(false);
         toast.success("Location enabled", {
           description: "Your location will be shared with the AI for better recommendations",
@@ -148,7 +188,6 @@ function useChatLocation() {
       },
       (geoError) => {
         setLocationLoading(false);
-        setLocationEnabled(false);
 
         switch (geoError.code) {
           case geoError.PERMISSION_DENIED:
@@ -179,100 +218,25 @@ function useChatLocation() {
   }, []);
 
   const toggleLocation = useCallback(() => {
-    if (locationEnabled) {
-      setLocationEnabled(false);
+    if (location) {
       setLocation(null);
       toast.info("Location disabled");
     } else {
       requestLocation();
     }
-  }, [locationEnabled, requestLocation]);
+  }, [location, requestLocation]);
 
-  return { location, locationEnabled, locationLoading, toggleLocation };
-}
-
-function handleChatError(chatError: Error) {
-  console.error("Chat error:", chatError.message);
-
-  // Try to parse structured error responses
-  try {
-    const jsonMatch = chatError.message.match(/\{.*\}/);
-
-    if (jsonMatch) {
-      const parsed = jsonValueSchema.parse(JSON.parse(jsonMatch[0]));
-      const data = readJsonObject(parsed) ?? {};
-      const authorizationUrl = readJsonString(data.authorizationUrl ?? null);
-
-      // Handle auth required error with redirect
-      if (data.error === "auth_required" && authorizationUrl !== undefined) {
-        toast.info("Authentication required", {
-          description: "Redirecting to login...",
-        });
-        window.location.href = authorizationUrl;
-
-        return;
-      }
-
-      // Handle rate limit errors
-      if (data.error === "rate_limit" || chatError.message.includes("rate limit")) {
-        toast.error("Rate limit exceeded", {
-          description: "Please wait a moment before sending another message.",
-        });
-
-        return;
-      }
-
-      // Handle other structured errors
-      const message = readJsonString(data.message ?? null);
-
-      if (message !== undefined) {
-        toast.error("Error", {
-          description: message,
-        });
-
-        return;
-      }
-    }
-  } catch {
-    // Not a JSON error, continue to default handling
-  }
-
-  // Handle network errors
-  if (
-    chatError.message.includes("fetch") ||
-    chatError.message.includes("network") ||
-    chatError.message.includes("Failed to fetch")
-  ) {
-    toast.error("Network error", {
-      description: "Please check your internet connection and try again.",
-    });
-
-    return;
-  }
-
-  // Handle timeout errors
-  if (chatError.message.includes("timeout") || chatError.message.includes("timed out")) {
-    toast.error("Request timed out", {
-      description: "The server took too long to respond. Please try again.",
-    });
-
-    return;
-  }
-
-  // Default error message
-  toast.error("Something went wrong", {
-    description: "An error occurred while processing your message. Please try again.",
-  });
+  return { location, locationLoading, toggleLocation };
 }
 
 interface ChatConversationProps {
   readonly messages: ReturnType<typeof useChat>["messages"];
-  readonly sendMessage: ReturnType<typeof useChat>["sendMessage"];
+  readonly retry: () => void;
   readonly isLoading: boolean;
   readonly error?: Error;
 }
 
-function ChatConversation({ messages, sendMessage, isLoading, error }: ChatConversationProps) {
+function ChatConversation({ messages, retry, isLoading, error }: ChatConversationProps) {
   return (
     <Conversation className="relative z-10 flex-1 bg-transparent">
       <ConversationContent className="mx-auto w-full max-w-3xl px-4 py-6 md:px-6 md:pbs-8">
@@ -290,16 +254,12 @@ function ChatConversation({ messages, sendMessage, isLoading, error }: ChatConve
           <>
             {messages.map(({ id, role, parts }) => {
               const textContent = parts
-                .filter((part): part is TextPart => part.type === "text")
+                .filter((part) => part.type === "text")
                 .map((part) => part.text)
                 .join("\n");
 
               return (
-                <MessageContextMenu
-                  key={id}
-                  messageContent={textContent}
-                  messageRole={role === "user" ? "user" : "assistant"}
-                >
+                <MessageContextMenu key={id} messageContent={textContent}>
                   <Message
                     from={role}
                     className={role === "user" ? "max-w-chat-user" : "max-w-chat-assistant"}
@@ -318,12 +278,7 @@ function ChatConversation({ messages, sendMessage, isLoading, error }: ChatConve
                             case "dynamic-tool":
                               return (
                                 <Tool key={key}>
-                                  <ToolHeader
-                                    type="dynamic-tool"
-                                    state={part.state}
-                                    toolName={part.toolName}
-                                    title={part.toolName}
-                                  />
+                                  <ToolHeader state={part.state} toolName={part.toolName} />
                                   <ToolContent>
                                     <ToolInput input={part.input} />
                                     {(part.state === "output-available" ||
@@ -425,15 +380,8 @@ function ChatConversation({ messages, sendMessage, isLoading, error }: ChatConve
                     <button
                       type="button"
                       onClick={() => {
-                        const lastUserMessage = messages.at(-1);
-
-                        if (lastUserMessage?.role === "user") {
-                          hapticLight();
-                          sendMessage({
-                            role: "user",
-                            parts: lastUserMessage.parts,
-                          }).catch(() => {});
-                        }
+                        haptic("light");
+                        retry();
                       }}
                       className="self-start rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-primary/90 hover:shadow active:scale-98"
                     >
@@ -452,7 +400,7 @@ function ChatConversation({ messages, sendMessage, isLoading, error }: ChatConve
 }
 
 export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
-  const { location, locationEnabled, locationLoading, toggleLocation } = useChatLocation();
+  const { location, locationLoading, toggleLocation } = useChatLocation();
   const [text, setText] = useState<string>("");
   const [layout, setLayout] = useState<"mobile" | "desktop" | null>(null);
   const hasInitializedRef = useRef(false);
@@ -500,6 +448,8 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
   const {
     messages,
     sendMessage: sendChatMessage,
+    regenerate,
+    stop,
     status,
     error,
   } = useChat({
@@ -520,7 +470,24 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
     [sendChatMessage, location],
   );
 
+  // Ask again from the question that already failed, so the conversation keeps one copy of it.
+  const retry = useCallback(() => {
+    regenerate(location ? { body: { location } } : undefined).catch(() => {});
+  }, [regenerate, location]);
+
   const isLoading = status === "streaming" || status === "submitted";
+
+  // The grocery sign-in callback redirects here with auth_error when sign-in fails or is denied.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const reason = url.searchParams.get("auth_error");
+
+    if (reason) {
+      toast.error("Grocery sign-in failed", { description: reason });
+      url.searchParams.delete("auth_error");
+      window.history.replaceState(null, "", url);
+    }
+  }, []);
 
   // Auto-send initial message when recipe context is provided
   useEffect(() => {
@@ -542,7 +509,7 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
       return;
     }
 
-    const parts: MessagePart[] = [];
+    const parts: UIMessage["parts"] = [];
 
     if (message.text?.trim()) {
       parts.push({ type: "text", text: message.text });
@@ -569,7 +536,7 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
 
   const handleVoiceTranscript = useCallback((transcript: string) => {
     setText((prev) => prev + transcript);
-    hapticSuccess();
+    haptic("success");
   }, []);
 
   const handleQuickAction = useCallback(
@@ -578,7 +545,7 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
         return;
       }
 
-      hapticLight();
+      haptic("light");
 
       sendMessage({
         role: "user",
@@ -588,40 +555,12 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
     [isLoading, sendMessage],
   );
 
-  const handleCameraCapture = useCallback(() => {
-    hapticLight();
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = "image/*";
-    input.capture = "environment";
-    input.addEventListener(
-      "change",
-      () => {
-        const file = input.files?.[0];
-
-        if (file) {
-          toast.info("Photo captured! Use the attachment button to upload.");
-        }
-      },
-      { once: true },
-    );
-
-    input.click();
-  }, []);
-
   return (
     <div className="chat-container relative flex size-full flex-col overflow-hidden bg-transparent">
-      <ChatConversation
-        messages={messages}
-        isLoading={isLoading}
-        error={error}
-        sendMessage={sendMessage}
-      />
+      <ChatConversation messages={messages} isLoading={isLoading} error={error} retry={retry} />
 
-      {/* Input area */}
       <div className="sticky inset-be-0 z-10 shrink-0 bg-linear-to-t from-background via-background/96 to-transparent pbs-2 pbe-3">
         <div className="mx-auto grid w-full max-w-3xl gap-3 px-3 md:px-4">
-          {/* Suggestions */}
           {messages.length === 0 && (
             <>
               <div className="hidden grid-cols-2 gap-2 md:grid">
@@ -659,7 +598,6 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
             </>
           )}
 
-          {/* Input */}
           <PromptInput
             inert={layout === null}
             globalDrop
@@ -677,7 +615,7 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
                 onChange={(event) => setText(event.target.value)}
                 value={text}
                 placeholder={
-                  locationEnabled
+                  location !== null
                     ? "Ask me anything... (location enabled)"
                     : "What shall we cook today?"
                 }
@@ -686,29 +624,25 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
             </PromptInputBody>
             <PromptInputFooter>
               <PromptInputTools>
-                <PromptInputActionMenu>
+                <DropdownMenu>
                   <PromptInputActionMenuTrigger className="size-8 rounded-xl bg-background/70 text-foreground/70 transition-colors hover:bg-secondary/45 hover:text-primary" />
                   <PromptInputActionMenuContent className="w-56">
                     <PromptInputActionAddAttachments label="Add recipe photo" />
-                    <PromptInputActionMenuItem onClick={handleCameraCapture}>
-                      <Camera className="me-2 size-4" />
-                      Take a photo
-                    </PromptInputActionMenuItem>
+                    <TakePhotoMenuItem />
                     <DropdownMenuSeparator />
                     {quickActions.map((action) => (
-                      <PromptInputActionMenuItem
+                      <DropdownMenuItem
                         key={action.id}
                         onClick={() => handleQuickAction(action.prompt)}
                         disabled={isLoading}
                       >
                         <span className="me-2">{action.icon}</span>
                         {action.label}
-                      </PromptInputActionMenuItem>
+                      </DropdownMenuItem>
                     ))}
                   </PromptInputActionMenuContent>
-                </PromptInputActionMenu>
+                </DropdownMenu>
 
-                {/* Voice input button */}
                 <VoiceInput
                   onTranscript={handleVoiceTranscript}
                   disabled={isLoading}
@@ -718,29 +652,32 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
                 <PromptInputButton
                   onClick={toggleLocation}
                   disabled={locationLoading}
-                  variant={locationEnabled ? "default" : "ghost"}
+                  variant={location !== null ? "default" : "ghost"}
                   className={
-                    locationEnabled
+                    location !== null
                       ? "bg-accent text-white hover:bg-accent/90"
                       : "text-foreground/65 hover:bg-background hover:text-accent"
                   }
                 >
                   {locationLoading ? (
                     <Loader className="size-4" />
-                  ) : locationEnabled ? (
+                  ) : location !== null ? (
                     <MapPin className="size-4" />
                   ) : (
                     <MapPinOff className="size-4" />
                   )}
                   <span className="sr-only">
-                    {locationEnabled ? "Disable location" : "Enable location"}
+                    {location !== null ? "Disable location" : "Enable location"}
                   </span>
                 </PromptInputButton>
               </PromptInputTools>
-              <PromptInputSubmit
-                disabled={!text.trim() || isLoading}
+              <ChatSubmit
+                hasText={text.trim().length > 0}
+                isLoading={isLoading}
                 status={status}
-                className="bg-linear-to-br from-primary to-primary/85 text-white shadow-sm transition hover:from-primary/95 hover:to-primary/80 hover:shadow-md disabled:from-muted disabled:to-muted disabled:text-foreground/30 disabled:shadow-none"
+                onStop={() => {
+                  stop().catch(() => {});
+                }}
               />
             </PromptInputFooter>
           </PromptInput>

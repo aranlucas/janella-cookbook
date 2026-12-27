@@ -4,8 +4,7 @@ import Link from "next/link";
 import { Clock, Heart } from "lucide-react";
 import { RecipeImage } from "@/components/ui/recipe-image";
 import { useMember } from "@/components/providers/member-context";
-import { cn, formatMinutes, initial } from "@/lib/utils";
-import type { Difficulty } from "@/types/recipe";
+import { capitalize, cn, formatMinutes, initial } from "@/lib/utils";
 import type { RecipeCardData } from "@/lib/recipe-queries";
 
 interface RecipeCardProps {
@@ -16,13 +15,6 @@ interface RecipeCardProps {
   readonly variant?: "default" | "feature";
   readonly hideByline?: boolean;
 }
-
-const difficultyLabel: Record<Difficulty, string> = {
-  EASY: "Easy",
-  MEDIUM: "Medium",
-  HARD: "Hard",
-  EXPERT: "Expert",
-};
 
 export function RecipeCard({
   recipe,
@@ -100,7 +92,7 @@ export function RecipeCard({
               {formatMinutes(recipe.totalTime)}
             </span>
           ) : null}
-          {recipe.difficulty && <span>{difficultyLabel[recipe.difficulty]}</span>}
+          {recipe.difficulty && <span>{capitalize(recipe.difficulty)}</span>}
           {isFeature && recipe.cuisine && <span>{recipe.cuisine}</span>}
         </div>
 

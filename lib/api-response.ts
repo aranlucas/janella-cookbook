@@ -29,8 +29,6 @@ export interface ApiErrorResponse {
   };
 }
 
-export type ApiResponse<T> = ApiSuccessResponse<T> | ApiErrorResponse;
-
 export interface PaginationMeta {
   readonly total: number;
   readonly limit: number;
@@ -49,7 +47,6 @@ export interface ApiResponseMeta {
 export function apiSuccess<T>(
   data: T,
   meta?: ApiResponseMeta,
-  status: number = 200,
 ): NextResponse<ApiSuccessResponse<T>> {
   const response: ApiSuccessResponse<T> = {
     success: true,
@@ -61,24 +58,19 @@ export function apiSuccess<T>(
     },
   };
 
-  return NextResponse.json(response, { status });
+  return NextResponse.json(response);
 }
 
 export function apiPaginated<T>(
   data: readonly T[],
   pagination: Omit<PaginationMeta, "hasMore">,
-  status: number = 200,
 ): NextResponse<ApiSuccessResponse<readonly T[]>> {
-  return apiSuccess(
-    data,
-    {
-      pagination: {
-        ...pagination,
-        hasMore: pagination.offset + data.length < pagination.total,
-      },
+  return apiSuccess(data, {
+    pagination: {
+      ...pagination,
+      hasMore: pagination.offset + data.length < pagination.total,
     },
-    status,
-  );
+  });
 }
 
 /**
@@ -86,7 +78,7 @@ export function apiPaginated<T>(
  * Transient "database starting up" errors are mapped to 503 with Retry-After
  * so clients (and Next.js fetch) can retry instead of seeing a scary 500.
  */
-export function apiError(error: ThrownValue, status?: number): NextResponse<ApiErrorResponse> {
+export function apiError(error: ThrownValue): NextResponse<ApiErrorResponse> {
   const appError = toAppError(error);
 
   const response: ApiErrorResponse = {
@@ -101,7 +93,7 @@ export function apiError(error: ThrownValue, status?: number): NextResponse<ApiE
   const isRetryable = appError.code === "DATABASE_UNAVAILABLE" || isTransientDatabaseError(error);
 
   return NextResponse.json(response, {
-    status: status ?? (isRetryable ? 503 : isAppError(error) ? appError.statusCode : 500),
+    status: isRetryable ? 503 : isAppError(error) ? appError.statusCode : 500,
     headers: isRetryable ? { "Retry-After": "3" } : undefined,
   });
 }

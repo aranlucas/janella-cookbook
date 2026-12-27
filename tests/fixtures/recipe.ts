@@ -1,14 +1,7 @@
 import type { Prisma } from "@prisma/client";
+import type { recipeRelations } from "@/lib/recipe-queries";
 
-export type RecipeFixture = Prisma.RecipeGetPayload<{
-  include: {
-    ingredients: true;
-    instructions: true;
-    tags: true;
-    images: true;
-    createdBy: { select: { id: true; name: true } };
-  };
-}>;
+export type RecipeFixture = Prisma.RecipeGetPayload<{ include: typeof recipeRelations }>;
 
 /** A signed-in member, as lib/session.ts hands one to the recipe service. */
 export const cook = { id: "cook", name: "Ana", role: "member" } as const;

@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { cn } from "@/lib/utils";
 
 interface StatusMessageProps {
   /** Short context shown above the title, e.g. "Error 404" */
@@ -8,7 +7,6 @@ interface StatusMessageProps {
   readonly description: ReactNode;
   readonly actions?: ReactNode;
   readonly footnote?: ReactNode;
-  readonly className?: string;
 }
 
 /** Full-height message for not-found and error pages */
@@ -18,10 +16,9 @@ export function StatusMessage({
   description,
   actions,
   footnote,
-  className,
 }: StatusMessageProps) {
   return (
-    <div className={cn("container flex min-h-60vh flex-col justify-center py-12", className)}>
+    <div className="container flex min-h-60vh flex-col justify-center py-12">
       <div className="max-w-2xl">
         {kicker && <p className="text-sm text-muted-foreground">{kicker}</p>}
         <h1 className="mbs-2 font-display text-5xl leading-display font-semibold text-foreground sm:text-6xl">

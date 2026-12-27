@@ -1,27 +1,15 @@
 import Link from "next/link";
 import { FolderOpen } from "lucide-react";
-import { prisma, withDatabaseRetry } from "@/lib/prisma";
+import { unstable_cache } from "next/cache";
+import { loadCategories } from "@/lib/categories";
+import { loadRecipeList } from "@/lib/recipe-browse";
+import { RecipeListError } from "@/components/recipe/recipe-list-error";
 import { AppLayout } from "@/components/layout/app-layout";
 import { EmptyState } from "@/components/layout/page-state";
 import type { Metadata } from "next";
 import { createPageMetadata } from "@/lib/metadata";
 
-function formatCategoryName(value: string): string {
-  return value
-    .split(",")
-    .map((segment) =>
-      segment
-        .trim()
-        .split(/\s+/)
-        .map((word) =>
-          word.length > 0 ? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() : "",
-        )
-        .join(" "),
-    )
-    .join(", ");
-}
-
-export const revalidate = 86400;
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = createPageMetadata({
   title: "Categories | Cookbook",
@@ -29,61 +17,12 @@ export const metadata: Metadata = createPageMetadata({
   path: "/categories",
 });
 
-async function getCategories() {
-  try {
-    const [courses, cuisines] = await withDatabaseRetry(() =>
-      Promise.all([
-        prisma.recipe.groupBy({
-          by: ["course"],
-          _count: true,
-          where: { course: { not: null } },
-        }),
-        prisma.recipe.groupBy({
-          by: ["cuisine"],
-          _count: true,
-          where: { cuisine: { not: null } },
-        }),
-      ]),
-    );
-
-    return [
-      ...courses.map((course) => {
-        const { _count: count } = course;
-
-        return {
-          name: course.course ? formatCategoryName(course.course) : "Unknown",
-          value: course.course,
-          count,
-          type: "course",
-        };
-      }),
-      // Older edits stored blank cuisines; they have no name and no filterable link.
-      ...cuisines.flatMap((cuisine) => {
-        if (!cuisine.cuisine?.trim()) {
-          return [];
-        }
-
-        const { _count: count } = cuisine;
-
-        return [
-          {
-            name: formatCategoryName(cuisine.cuisine),
-            value: cuisine.cuisine,
-            count,
-            type: "cuisine",
-          },
-        ];
-      }),
-    ].toSorted((a, b) => b.count - a.count);
-  } catch {
-    console.error("Error fetching categories");
-
-    return [];
-  }
-}
+// This page renders on every request. Caching the list keeps those renders off the database.
+// A failed read throws, and errors are never stored. revalidatePath("/categories") refreshes it.
+const getCategories = unstable_cache(loadCategories, ["categories"], { revalidate: 86400 });
 
 export default async function CategoriesPage() {
-  const categories = await getCategories();
+  const categories = await loadRecipeList(getCategories());
 
   return (
     <AppLayout
@@ -93,9 +32,15 @@ export default async function CategoriesPage() {
         { label: "Categories", active: true },
       ]}
       title="Categories"
-      description={`Browse ${categories.length} collections of recipes.`}
+      description={
+        categories
+          ? `Browse ${categories.length} collections of recipes.`
+          : "Browse collections of recipes."
+      }
     >
-      {categories.length === 0 ? (
+      {categories === null ? (
+        <RecipeListError />
+      ) : categories.length === 0 ? (
         <EmptyState
           icon={FolderOpen}
           title="No categories yet"
@@ -119,9 +64,9 @@ export default async function CategoriesPage() {
                 </h2>
                 <ul className="grid border-bs border-border/70 sm:grid-cols-2 sm:gap-x-10 lg:grid-cols-3">
                   {group.map((category) => (
-                    <li key={category.name} className="border-be border-border/70">
+                    <li key={category.value} className="border-be border-border/70">
                       <Link
-                        href={`/?category=${encodeURIComponent((category.value ?? category.name).toLowerCase())}`}
+                        href={`/?category=${encodeURIComponent(category.value.toLowerCase())}`}
                         className="group flex items-baseline justify-between gap-4 py-3"
                       >
                         <span

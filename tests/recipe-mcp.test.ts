@@ -152,16 +152,22 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  listRecipes.mockResolvedValue({
-    recipes: [summary],
-    total: 1,
-    limit: 20,
-    offset: 0,
-    hasMore: false,
-  });
-  getRecipeBySlug.mockResolvedValue(recipe);
-  createRecipe.mockResolvedValue({ success: true, data: recipe, slug: recipe.slug });
 });
+
+interface ToolTextResult {
+  readonly content: readonly { readonly type: string; readonly text?: string }[];
+}
+
+/** Finds the JSON text payload a recipe tool returns and parses it, failing loudly if it is missing. */
+function parseRecipePayload(result: ToolTextResult) {
+  const encodedRecipe = result.content.find((item) => item.type === "text");
+
+  if (encodedRecipe?.text === undefined) {
+    throw new Error("Recipe tool response is missing its JSON text payload");
+  }
+
+  return publicRecipePayloadSchema.parse(JSON.parse(encodedRecipe.text));
+}
 
 test("tool definitions advertise which tools can write recipes", () => {
   expect(Object.keys(tools).toSorted()).toEqual(["add_recipe", "get_recipe", "list_recipes"]);
@@ -207,15 +213,7 @@ test("get_recipe returns ordered content and keeps internal fields private", asy
     },
   });
 
-  const encodedRecipe = result.content.find((item) => item.type === "text");
-
-  expect(encodedRecipe?.type).toBe("text");
-
-  if (encodedRecipe?.type !== "text") {
-    throw new Error("Recipe tool response is missing its JSON text payload");
-  }
-
-  const parsedPayload = publicRecipePayloadSchema.parse(JSON.parse(encodedRecipe.text));
+  const parsedPayload = parseRecipePayload(result);
 
   expect(parsedPayload.recipe).not.toHaveProperty("searchText");
   expect(parsedPayload.recipe).not.toHaveProperty("embedding");
@@ -246,15 +244,7 @@ test("add_recipe normalizes optional values, sets API provenance, and keeps the 
     },
     saveKey,
   );
-  const encodedRecipe = result.content.find((item) => item.type === "text");
-
-  expect(encodedRecipe?.type).toBe("text");
-
-  if (encodedRecipe?.type !== "text") {
-    throw new Error("Recipe tool response is missing its JSON text payload");
-  }
-
-  const parsedPayload = publicRecipePayloadSchema.parse(JSON.parse(encodedRecipe.text));
+  const parsedPayload = parseRecipePayload(result);
 
   expect(parsedPayload.recipe).not.toHaveProperty("saveKey");
 });

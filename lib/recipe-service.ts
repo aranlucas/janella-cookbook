@@ -52,53 +52,16 @@ function trimToNullIfProvided(value: string | null | undefined) {
   return value === undefined ? undefined : trimToNull(value);
 }
 
-function zeroToNull(value: number) {
-  if (value === 0) {
-    return null;
-  }
+type RecipeData = z.infer<typeof recipeInputSchema>;
 
-  return value;
-}
-
-interface CreateIngredientInput {
-  readonly quantity?: string;
-  readonly unit?: string;
-  readonly name: string;
-  readonly notes?: string;
-  readonly group?: string;
-  readonly sortOrder: number;
-}
-
-interface CreateInstructionInput {
-  readonly text: string;
-  readonly group?: string;
-  readonly sortOrder: number;
-  readonly duration?: number;
-  readonly imageUrl?: string;
-}
-
-interface CreateRecipeInDbInput {
-  readonly title: string;
+type CreateRecipeInDbInput = Omit<RecipeData, "ingredients" | "instructions" | "tags"> & {
   readonly slug: string;
   readonly saveKey?: string;
-  readonly description?: string | null;
-  readonly prepTime?: number | null;
-  readonly cookTime?: number | null;
-  readonly totalTime?: number | null;
-  readonly servings?: string | null;
-  readonly difficulty?: RecipeInput["difficulty"];
-  readonly cuisine?: string | null;
-  readonly course?: RecipeInput["course"] | null;
-  readonly sourceUrl?: string | null;
-  readonly sourceType: RecipeInput["sourceType"];
-  readonly imageUrl?: string | null;
-  readonly notes?: string | null;
-  readonly rating?: number | null;
-  readonly ingredients: readonly CreateIngredientInput[];
-  readonly instructions: readonly CreateInstructionInput[];
+  readonly ingredients: readonly (RecipeData["ingredients"][number] & { sortOrder: number })[];
+  readonly instructions: readonly (RecipeData["instructions"][number] & { sortOrder: number })[];
   readonly tagNames?: readonly string[];
   readonly createdById: string | null;
-}
+};
 
 // Cook counts and favorites are community activity, not recipe content: an edit cannot set them.
 const recipeUpdateSchema = recipeInputSchema.partial();
@@ -360,10 +323,9 @@ export async function updateRecipeAs(
     if (input.totalTime !== undefined) {
       totalTime = input.totalTime;
     } else if (input.prepTime !== undefined || input.cookTime !== undefined) {
-      totalTime = zeroToNull(
+      totalTime =
         (input.prepTime !== undefined ? (input.prepTime ?? 0) : (existing.prepTime ?? 0)) +
-          (input.cookTime !== undefined ? (input.cookTime ?? 0) : (existing.cookTime ?? 0)),
-      );
+          (input.cookTime !== undefined ? (input.cookTime ?? 0) : (existing.cookTime ?? 0)) || null;
     }
 
     const updateData: Prisma.RecipeUpdateInput = {
@@ -425,11 +387,7 @@ export async function updateRecipeAs(
             ...(input.ingredients && {
               ingredients: {
                 create: input.ingredients.map((ing, index) => ({
-                  quantity: ing.quantity,
-                  unit: ing.unit,
-                  name: ing.name,
-                  notes: ing.notes,
-                  group: ing.group,
+                  ...ing,
                   sortOrder: ing.sortOrder ?? index,
                 })),
               },
@@ -437,11 +395,8 @@ export async function updateRecipeAs(
             ...(input.instructions && {
               instructions: {
                 create: input.instructions.map((inst, index) => ({
-                  text: inst.text,
-                  group: inst.group,
+                  ...inst,
                   sortOrder: inst.sortOrder ?? index,
-                  duration: inst.duration,
-                  imageUrl: inst.imageUrl,
                 })),
               },
             }),
@@ -531,6 +486,12 @@ export async function setFavorite(
   }
 }
 
+interface CookedRecipe {
+  readonly id: string;
+  readonly slug: string;
+  readonly cookCount: number;
+}
+
 // The cook count is the library's shared tally. Any member can add to it.
 export async function recordCook(id: string): Promise<ActionResult<CookState>> {
   const recipeId = recipeIdSchema.safeParse(id);
@@ -539,17 +500,20 @@ export async function recordCook(id: string): Promise<ActionResult<CookState>> {
     return { success: false, error: "Recipe ID is required" };
   }
 
+  // Raw SQL, because Prisma's @updatedAt would change on every cook. That value is the edit
+  // version, so a cook must not make an open edit form look stale or reorder "Recently Updated".
   const actionResult = await ResultAsync.fromPromise(
-    prisma.recipe.update({
-      where: { id: recipeId.data },
-      data: {
-        cookCount: { increment: 1 },
-        lastCooked: new Date(),
-      },
-      select: { id: true, slug: true, cookCount: true },
-    }),
+    prisma.$queryRaw<CookedRecipe[]>`
+      UPDATE "Recipe"
+      SET "cookCount" = "cookCount" + 1, "lastCooked" = now()
+      WHERE id = ${recipeId.data}
+      RETURNING id, slug, "cookCount"
+    `,
     (error) => toAppError(thrownValueSchema.parse(error)),
   )
+    .andThen(([recipe]) =>
+      recipe ? ok(recipe) : err(new AppError("Recipe not found", "RECIPE_NOT_FOUND", 404)),
+    )
     .map((recipe) => {
       revalidateRecipes(recipe.slug);
 
