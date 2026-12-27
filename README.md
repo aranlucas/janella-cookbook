@@ -3,9 +3,11 @@
 [![CI](https://github.com/aranlucas/janella-cookbook/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/aranlucas/janella-cookbook/actions/workflows/ci.yml)
 [![MIT License](https://img.shields.io/github/license/aranlucas/janella-cookbook)](LICENSE)
 
-![Janella Cookbook logo, an open recipe book with a whisk](public/logo-bg.png)
+[Browse Janella’s recipes](https://cookbook.lucasarango.space/) · [Explore categories](https://cookbook.lucasarango.space/categories)
 
-An open recipe library: anyone can read and cook from it, and invited cooks can share their own recipes. Next.js on Vercel; PostgreSQL + pgvector on Railway, and [ZeroRouter](https://zerorouter.fly.dev) for AI models.
+Anyone can read a recipe and cook along. Invited cooks can add recipes and share them with everyone. The library runs on Next.js with PostgreSQL and pgvector. [ZeroRouter](https://router.lucasarango.space/) powers recipe intake and embeddings.
+
+![An open recipe book with a painted tomato, whisk and sprigs of basil.](docs/images/cover.jpg)
 
 ## Run locally
 
@@ -24,7 +26,7 @@ Put optional values in `.env.local`; [.env.schema](.env.schema) describes each o
 
 ### Sign-in
 
-Reading works without sign-in. To enable it, create a confidential web client in [Auth operator](https://auth.aranlucas.workers.dev/account/operator) with authorization code, PKCE, `client_secret_basic` and scopes `openid profile email`. Register exactly `<origin>/api/auth/callback/sidequest`; for local development that is `https://janella-cookbook.localhost/api/auth/callback/sidequest`, without a tunnel. Then set the four `BETTER_AUTH_*` variables. Use separate clients, secrets and databases for Preview and Production.
+Reading works without sign-in. To enable it, create a confidential web client in [Auth operator](https://auth.lucasarango.space/account/operator) with authorization code, PKCE, `client_secret_basic` and scopes `openid profile email`. Register exactly `<origin>/api/auth/callback/sidequest`; for local development that is `https://janella-cookbook.localhost/api/auth/callback/sidequest`, without a tunnel. Then set the four `BETTER_AUTH_*` variables. Use separate clients, secrets and databases for Preview and Production.
 
 Public sign-up is closed: a cook needs a shared Auth account first, which an operator creates with `pnpm run create-user <email> "<name>"` in `sidequest-labs/auth`. Admins are promoted in the database: `UPDATE "user" SET role = 'admin' WHERE id = 'local-user-id';`
 
@@ -46,6 +48,8 @@ Without Docker, `pnpm test --project unit` runs everything except the database s
 To test a deployment, run the **E2E Tests** workflow with `deployment_url`. Locally, set `PLAYWRIGHT_BASE_URL` and `VERCEL_AUTOMATION_BYPASS_SECRET`, then run `pnpm test:e2e:deployment`. Remove `playwright/.cache/deployment.json` afterward; never commit or upload it.
 
 ## Deploy
+
+Production uses [cookbook.lucasarango.space](https://cookbook.lucasarango.space/). An explicit `NEXT_PUBLIC_SITE_URL` overrides the canonical URL for page metadata. Keep preview overrides scoped to their environment.
 
 Merging to `main` deploys to Production, but migrations are applied by hand. Run `pnpm db:migrate:deploy` against Production **before merging** a new migration, and against Preview before testing it. Keep migrations additive so the deployed code keeps working. Never use `db:push` on Production. Over a private TLS connection, use a separate migration login with `sslmode=require`, `sslaccept=strict` and `sslcert` in the migration URL.
 

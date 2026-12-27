@@ -30,7 +30,7 @@ describe("application environment", () => {
     const { env } = await import("@/lib/env");
 
     expect(env.DATABASE_POOL_MAX).toBe(5);
-    expect(env.ZEROROUTER_BASE_URL).toBe("https://zerorouter.fly.dev/v1");
+    expect(env.ZEROROUTER_BASE_URL).toBe("https://router.lucasarango.space/v1");
     expect(env.ZEROROUTER_EMBEDDING_MODEL).toBe("bge-m3");
     expect(env.ZEROROUTER_API_KEY).toBeUndefined();
     expect(env.BETTER_AUTH_CLIENT_SECRET).toBeUndefined();

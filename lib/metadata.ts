@@ -50,6 +50,7 @@ function getSiteUrl(): string {
     env.NEXT_PUBLIC_APP_URL ??
     env.SITE_URL ??
     env.APP_URL ??
+    (env.VERCEL_ENV === "production" ? "https://cookbook.lucasarango.space" : undefined) ??
     env.RAILWAY_PUBLIC_DOMAIN ??
     env.VERCEL_URL;
 
