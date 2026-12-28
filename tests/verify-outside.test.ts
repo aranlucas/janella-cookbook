@@ -100,7 +100,7 @@ test("shared Auth's key set is answered from the run, and only at its own addres
   await writeFile(join(folder, "jwks.json"), "fixture keys");
 
   const { stdout, events } = await runGuarded(`
-    console.log(await (await fetch("https://auth.aranlucas.workers.dev/api/auth/jwks")).text());
+    console.log(await (await fetch("https://auth.lucasarango.space/api/auth/jwks")).text());
     await fetch("https://auth.invalid/api/auth/jwks").catch(() => console.log("refused"));
   `);
 

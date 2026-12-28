@@ -4,7 +4,7 @@ import { createRemoteJWKSet, decodeJwt, errors, jwtVerify } from "jose";
 import { z } from "zod";
 import { genericOAuth } from "better-auth/plugins";
 
-export const issuer = "https://auth.aranlucas.workers.dev/api/auth";
+export const issuer = "https://auth.lucasarango.space/api/auth";
 
 const profile = z.object({
   sub: z.string().min(1),

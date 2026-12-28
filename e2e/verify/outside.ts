@@ -16,7 +16,7 @@ const { VERIFY_LOG, VERIFY_JWKS } = z
   .object({ VERIFY_LOG: z.string().min(1), VERIFY_JWKS: z.string().min(1) })
   .parse(process.env);
 
-const JWKS_URL = "https://auth.aranlucas.workers.dev/api/auth/jwks";
+const JWKS_URL = "https://auth.lucasarango.space/api/auth/jwks";
 
 /** Socket.connect takes (options), (path), (port, host), or Node's own [normalized arguments]. */
 const Destination = z.union([

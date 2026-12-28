@@ -6,7 +6,7 @@ import { memoryAdapter } from "better-auth/adapters/memory";
 import { generateKeyPair, exportJWK, SignJWT } from "jose";
 import { cookbookBaseUrl, sharedAuthOptions } from "@/lib/upstream-auth";
 
-const issuer = "https://auth.aranlucas.workers.dev/api/auth";
+const issuer = "https://auth.lucasarango.space/api/auth";
 const origin = "https://janella-cookbook.vercel.app";
 const rsa = await generateKeyPair("RS256");
 

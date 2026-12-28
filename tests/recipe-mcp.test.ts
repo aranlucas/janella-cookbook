@@ -27,7 +27,7 @@ const now = Math.floor(Date.now() / 1000);
 
 function sign(overrides = {}, key = keys.privateKey, alg = "RS256") {
   return new SignJWT({
-    iss: "https://auth.aranlucas.workers.dev/api/auth",
+    iss: "https://auth.lucasarango.space/api/auth",
     aud: "https://cookbook.example/api/mcp",
     sub: "cook",
     client_id: "assistant",
@@ -398,7 +398,7 @@ test("MCP discovery identifies the canonical audience and shared issuer", async 
   const { GET } = await import("@/app/.well-known/oauth-protected-resource/api/mcp/route");
   expect(await GET().json()).toMatchObject({
     resource: "https://cookbook.example/api/mcp",
-    authorization_servers: ["https://auth.aranlucas.workers.dev/api/auth"],
+    authorization_servers: ["https://auth.lucasarango.space/api/auth"],
     scopes_supported: ["cookbook:access"],
   });
 });
