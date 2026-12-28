@@ -3,6 +3,7 @@ import { afterEach, expect, test } from "vitest";
 import { IngredientList } from "@/components/recipe/ingredient-list";
 import { RecipeScaleProvider } from "@/components/recipe/recipe-scale-provider";
 import { ServingsControl } from "@/components/recipe/servings-control";
+import { parseIngredientLine } from "@/lib/imports/ingredient-line";
 
 afterEach(cleanup);
 
@@ -47,6 +48,27 @@ test("typing, stepping and resetting servings updates measured amounts only", ()
 
   fireEvent.click(screen.getByRole("button", { name: "Reset" }));
   expect(input).toHaveProperty("value", "4");
+});
+
+test("doubling and resetting an imported range keeps mixed numbers together", () => {
+  const line = "1-1/2 to 2-1/4 cups flour";
+  const { name, quantity, unit } = parseIngredientLine(line);
+  const flour = { ...ingredient(name, quantity ?? null), unit: unit ?? null };
+
+  render(
+    <RecipeScaleProvider servings="4 servings">
+      <ServingsControl />
+      <IngredientList ingredients={[flour]} />
+    </RecipeScaleProvider>,
+  );
+
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Servings" }), {
+    target: { value: "8" },
+  });
+  expect(shown()).toEqual(["3 to 4 1/2 cups flour"]);
+
+  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+  expect(shown()).toEqual([line]);
 });
 
 test("a recipe without a number of servings offers no control", () => {
