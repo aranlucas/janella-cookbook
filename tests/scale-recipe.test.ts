@@ -13,6 +13,9 @@ describe("scaleQuantity", () => {
     ["1/2", 2, "1"],
     ["1 1/2", 2, "3"],
     ["1 1/2", 1 / 2, "3/4"],
+    ["1-1/2 cups", 2, "3 cups"],
+    ["1-1⁄2", 1 / 2, "3/4"],
+    ["2-½", 1 / 2, "1¼"],
     ["½", 3, "1½"],
     ["1½", 1 / 2, "¾"],
     ["1.5", 1 / 2, "0.75"],
@@ -20,6 +23,8 @@ describe("scaleQuantity", () => {
     ["1,000", 2, "2000"],
     // Both ends of a range scale.
     ["2-3", 2, "4-6"],
+    ["1/2-3/4", 2, "1-1 1/2"],
+    ["1-1/2–2-1/2", 2, "3–5"],
     ["1/2 – 3/4", 2, "1 – 1 1/2"],
     ["1 to 2", 3, "3 to 6"],
     // Three thirds make a whole instead of 0.99.
@@ -35,12 +40,20 @@ describe("scaleQuantity", () => {
     expect(scaleQuantity(quantity, factor)).toBe(expected);
   });
 
-  test.each(["to taste", "a pinch", "", "2-inch", "1½-inch", "1/0", "1 cup + 2 tbsp"])(
-    "leaves '%s' as written",
-    (quantity) => {
-      expect(scaleQuantity(quantity, 2)).toBe(quantity);
-    },
-  );
+  test.each([
+    "to taste",
+    "a pinch",
+    "",
+    "2-inch",
+    "1½-inch",
+    "1-1/2-inch",
+    "0-1/2",
+    "1/0",
+    "1-1/2 to 2-1/0 cups",
+    "1 cup + 2 tbsp",
+  ])("leaves '%s' as written", (quantity) => {
+    expect(scaleQuantity(quantity, 2)).toBe(quantity);
+  });
 
   test("does not reformat a recipe that is not scaled", () => {
     expect(scaleQuantity("1.50", 1)).toBe("1.50");
@@ -51,6 +64,7 @@ describe("servings", () => {
   test.each([
     ["4", 4, "8"],
     ["24 cookies", 24, "48 cookies"],
+    ["Makes 1-1/2 dozen", 1.5, "Makes 3 dozen"],
     ["Serves 4-6", 4, "Serves 8-12"],
     ["Makes 1 (9-inch) pie", 1, "Makes 2 (9-inch) pie"],
   ])("'%s' is written for %d and doubles to '%s'", (servings, base, doubled) => {
@@ -60,5 +74,12 @@ describe("servings", () => {
 
   test.each([null, "", "a crowd", "0", "1/0"])("%s has no number to scale from", (servings) => {
     expect(readServings(servings)).toBeNull();
+  });
+
+  test("an invalid fraction leaves the whole yield range alone", () => {
+    const yieldRange = "Makes 1-1/2 to 2-1/0 dozen";
+
+    expect(readServings(yieldRange)).toBeNull();
+    expect(scaleServings(yieldRange, 2)).toBe(yieldRange);
   });
 });

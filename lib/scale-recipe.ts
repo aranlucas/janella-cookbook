@@ -20,8 +20,10 @@ const GLYPHS = new Map([
 const WRITTEN = ["1/8", "1/6", "1/4", "1/3", "3/8", "1/2", "5/8", "2/3", "3/4", "5/6", "7/8"];
 export const GLYPH = `[${[...GLYPHS.keys()].join("")}]`;
 
-/** One written amount: "2", "1 1/2", "½", "1½", "1.5". */
-export const AMOUNT = String.raw`(?:\d+\s+\d+[/⁄]\d+|\d+[/⁄]\d+|\d+(?:[.,]\d+)*(?:\s*${GLYPH})?|${GLYPH})`;
+const FRACTION = String.raw`(?:\d+[/⁄]\d+|${GLYPH})`;
+
+/** Match a mixed number like "1-1/2" or "1-½" before considering the hyphen a range. */
+export const AMOUNT = String.raw`(?:(?:\d+\s+|[1-9]\d*-)?${FRACTION}|\d+(?:[.,]\d+)*(?:\s*${GLYPH})?)`;
 const RANGE = String.raw`(${AMOUNT})(?:(\s*(?:-|–|—|\bto\b)\s*)(${AMOUNT}))?`;
 
 /** Other numbers ("1 cup + 2 tbsp") or a size ("2-inch") mean the first number is not the amount. */
@@ -33,7 +35,11 @@ const TOLERANCE = 0.01;
 
 export function readAmount(text: string): number {
   // "1,000" groups thousands; "1,5" is a decimal comma.
-  const plain = text.replaceAll(/,(?=\d{3}(?!\d))/g, "").replace(",", ".");
+  const plain = text
+    .replace("-", " ")
+    .replaceAll(/,(?=\d{3}(?!\d))/g, "")
+    .replace(",", ".");
+
   const glyph = GLYPHS.get(plain.slice(-1));
   const parts = (glyph === undefined ? plain : plain.slice(0, -1)).trim().split(/\s+/);
 
@@ -76,13 +82,22 @@ function writeAmount(value: number, original: string): string {
 }
 
 function readFirstAmount(text: string): number | null {
-  const amount = FIRST_AMOUNT.exec(text)?.[1];
-  const value = amount ? readAmount(amount) : 0;
+  const [, low, , high] = FIRST_AMOUNT.exec(text) ?? [];
+
+  if (!low || (high && !Number.isFinite(readAmount(high)))) {
+    return null;
+  }
+
+  const value = readAmount(low);
 
   return value > 0 && Number.isFinite(value) ? value : null;
 }
 
 function scaleFirstAmount(text: string, factor: number): string {
+  if (readFirstAmount(text) === null) {
+    return text;
+  }
+
   return text.replace(FIRST_AMOUNT, (_match, low: string, separator?: string, high?: string) =>
     [low, high]
       .flatMap((amount) => (amount ? [writeAmount(readAmount(amount) * factor, amount)] : []))
@@ -92,9 +107,7 @@ function scaleFirstAmount(text: string, factor: number): string {
 
 /** Scale "2", "1 1/2", "½" or "2-3". Text without a clear amount, like "to taste", is unchanged. */
 export function scaleQuantity(quantity: string, factor: number): string {
-  return factor !== 1 && QUANTITY.test(quantity) && readFirstAmount(quantity) !== null
-    ? scaleFirstAmount(quantity, factor)
-    : quantity;
+  return factor !== 1 && QUANTITY.test(quantity) ? scaleFirstAmount(quantity, factor) : quantity;
 }
 
 /** The number a recipe is written for: 4 for "4 servings" or "Serves 4-6". Null without one. */
