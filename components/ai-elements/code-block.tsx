@@ -231,38 +231,34 @@ interface CodeBlockBodyProps {
   readonly className?: string;
 }
 
-const CodeBlockBody = memo(
-  ({ tokenized, className }: Readonly<CodeBlockBodyProps>) => {
-    const preStyle = useMemo(() => {
-      const darkBackgroundColor = shikiStyleValue(tokenized.bg, "--shiki-dark-bg");
-      const darkColor = shikiStyleValue(tokenized.fg, "--shiki-dark");
+const CodeBlockBody = memo(({ tokenized, className }: Readonly<CodeBlockBodyProps>) => {
+  const preStyle = useMemo(() => {
+    const darkBackgroundColor = shikiStyleValue(tokenized.bg, "--shiki-dark-bg");
+    const darkColor = shikiStyleValue(tokenized.fg, "--shiki-dark");
 
-      return {
-        backgroundColor: darkBackgroundColor
-          ? `light-dark(transparent, ${darkBackgroundColor})`
-          : tokenized.bg,
-        color: darkColor ? `light-dark(currentColor, ${darkColor})` : tokenized.fg,
-      };
-    }, [tokenized.bg, tokenized.fg]);
+    return {
+      backgroundColor: darkBackgroundColor
+        ? `light-dark(transparent, ${darkBackgroundColor})`
+        : tokenized.bg,
+      color: darkColor ? `light-dark(currentColor, ${darkColor})` : tokenized.fg,
+    };
+  }, [tokenized.bg, tokenized.fg]);
 
-    const keyedLines = useMemo(() => addKeysToTokens(tokenized.tokens), [tokenized.tokens]);
+  const keyedLines = useMemo(() => addKeysToTokens(tokenized.tokens), [tokenized.tokens]);
 
-    return (
-      <pre
-        className={cn("m-0 p-4 text-sm scheme-light dark:scheme-dark", className)}
-        style={preStyle}
-      >
-        <code className="font-mono text-sm">
-          {keyedLines.map((keyedLine) => (
-            <LineSpan key={keyedLine.key} keyedLine={keyedLine} />
-          ))}
-        </code>
-      </pre>
-    );
-  },
-  (prevProps, nextProps) =>
-    prevProps.tokenized === nextProps.tokenized && prevProps.className === nextProps.className,
-);
+  return (
+    <pre
+      className={cn("m-0 p-4 text-sm scheme-light dark:scheme-dark", className)}
+      style={preStyle}
+    >
+      <code className="font-mono text-sm">
+        {keyedLines.map((keyedLine) => (
+          <LineSpan key={keyedLine.key} keyedLine={keyedLine} />
+        ))}
+      </code>
+    </pre>
+  );
+});
 
 CodeBlockBody.displayName = "CodeBlockBody";
 

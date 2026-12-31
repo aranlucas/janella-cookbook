@@ -190,13 +190,11 @@ async function keywordSearchImpl(
     }),
   );
 
-  const results: SearchResult[] = recipes.map((recipe) => {
-    return {
-      recipe,
-      score: 0.5, // Default score for keyword matches
-      highlights: generateHighlights(recipe, query),
-    };
-  });
+  const results: SearchResult[] = recipes.map((recipe) => ({
+    recipe,
+    score: 0.5, // Default score for keyword matches
+    highlights: generateHighlights(recipe, query),
+  }));
 
   return { results, total };
 }

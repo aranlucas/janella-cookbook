@@ -1,8 +1,3 @@
-/**
- * Haptic feedback utilities for mobile interactions
- * Uses the Vibration API when available
- */
-
 type HapticPattern = "light" | "medium" | "success";
 
 const patterns: Record<HapticPattern, number | number[]> = {
@@ -11,26 +6,15 @@ const patterns: Record<HapticPattern, number | number[]> = {
   success: [50, 50, 50],
 };
 
-/**
- * Check if haptic feedback is supported
- */
-export function isHapticsSupported(): boolean {
-  return typeof navigator !== "undefined" && "vibrate" in navigator;
-}
-
-/**
- * Trigger haptic feedback
- * @param pattern - The type of haptic feedback
- * @returns true if vibration was triggered, false otherwise
- */
-export function haptic(pattern: HapticPattern = "medium"): boolean {
-  if (!isHapticsSupported()) {
-    return false;
+/** Vibrates where the Vibration API is available, and does nothing elsewhere. */
+export function haptic(pattern: HapticPattern): void {
+  if (typeof navigator === "undefined" || !("vibrate" in navigator)) {
+    return;
   }
 
   try {
-    return navigator.vibrate(patterns[pattern]);
+    navigator.vibrate(patterns[pattern]);
   } catch {
-    return false;
+    /* Feedback is optional. */
   }
 }

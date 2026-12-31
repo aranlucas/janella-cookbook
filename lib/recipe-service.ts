@@ -86,11 +86,6 @@ function revalidateRecipes(slug?: string) {
   }
 }
 
-/**
- * Defer embedding generation to run after the response is sent.
- * Uses Next.js after() so the user gets their recipe immediately
- * while the embedding is generated in the background for search.
- */
 const searchProjection = createRecipeSearchProjection<Prisma.TransactionClient>({
   generateSearchText,
   generateEmbedding,
@@ -102,6 +97,7 @@ const searchProjection = createRecipeSearchProjection<Prisma.TransactionClient>(
   persistEmbedding: persistRecipeEmbedding,
 });
 
+/** Generates the search embedding after the response is sent, so a save does not wait for it. */
 function deferEmbeddingGeneration(recipeId: string, searchText: string) {
   after(searchProjection.embeddingJob(recipeId, searchText));
 }
@@ -203,6 +199,10 @@ function sameAuthor(recipe: RecipeOwnership, author: RecipeAuthor) {
   return recipe.createdById === (author?.id ?? null);
 }
 
+function findBySaveKey(saveKey: string) {
+  return prisma.recipe.findUnique({ where: { saveKey }, include: recipeRelations });
+}
+
 // Persist a reviewed recipe. A retry with the same key returns the same record.
 export async function saveRecipe(
   input: RecipeInput,
@@ -220,11 +220,10 @@ export async function saveRecipe(
   }
 
   const data = validated.data;
-  const include = recipeRelations;
 
   try {
     if (saveKey) {
-      const existing = await prisma.recipe.findUnique({ where: { saveKey }, include });
+      const existing = await findBySaveKey(saveKey);
 
       if (existing) {
         return sameAuthor(existing, author)
@@ -262,7 +261,7 @@ export async function saveRecipe(
   } catch (error) {
     if (saveKey) {
       try {
-        const existing = await prisma.recipe.findUnique({ where: { saveKey }, include });
+        const existing = await findBySaveKey(saveKey);
 
         if (existing && sameAuthor(existing, author)) {
           return { success: true, data: existing, slug: existing.slug };
