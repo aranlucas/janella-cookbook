@@ -17,10 +17,6 @@ import {
 } from "lucide-react";
 import { createContext, useCallback, useContext, useMemo } from "react";
 
-// ============================================================================
-// Types
-// ============================================================================
-
 export type AttachmentData =
   | (FileUIPart & { id: string })
   | (SourceDocumentUIPart & { id: string });
@@ -41,10 +37,6 @@ const mediaCategoryIcons: Record<AttachmentMediaCategory, typeof ImageIcon> = {
   unknown: PaperclipIcon,
   video: VideoIcon,
 };
-
-// ============================================================================
-// Utility Functions
-// ============================================================================
 
 const getMediaCategory = (data: AttachmentData): AttachmentMediaCategory => {
   if (data.type === "source-document") {
@@ -83,10 +75,6 @@ const renderAttachmentImage = (url: string, filename: string | undefined) => (
   />
 );
 
-// ============================================================================
-// Contexts
-// ============================================================================
-
 interface AttachmentContextValue {
   data: AttachmentData;
   mediaCategory: AttachmentMediaCategory;
@@ -94,10 +82,6 @@ interface AttachmentContextValue {
 }
 
 const AttachmentContext = createContext<AttachmentContextValue | null>(null);
-
-// ============================================================================
-// Hooks
-// ============================================================================
 
 const useAttachmentContext = () => {
   const ctx = useContext(AttachmentContext);
@@ -109,10 +93,6 @@ const useAttachmentContext = () => {
   return ctx;
 };
 
-// ============================================================================
-// Attachments - Container
-// ============================================================================
-
 export type AttachmentsProps = HTMLAttributes<HTMLDivElement>;
 
 export const Attachments = ({ className, children, ...props }: AttachmentsProps) => (
@@ -120,10 +100,6 @@ export const Attachments = ({ className, children, ...props }: AttachmentsProps)
     {children}
   </div>
 );
-
-// ============================================================================
-// Attachment - Item
-// ============================================================================
 
 export type AttachmentProps = HTMLAttributes<HTMLDivElement> & {
   readonly data: AttachmentData;
@@ -157,10 +133,6 @@ export const Attachment = ({ data, onRemove, className, children, ...props }: At
   );
 };
 
-// ============================================================================
-// AttachmentPreview - Media preview
-// ============================================================================
-
 export type AttachmentPreviewProps = HTMLAttributes<HTMLDivElement>;
 
 export const AttachmentPreview = ({ className, ...props }: AttachmentPreviewProps) => {
@@ -192,10 +164,6 @@ export const AttachmentPreview = ({ className, ...props }: AttachmentPreviewProp
     </div>
   );
 };
-
-// ============================================================================
-// AttachmentRemove - Remove button
-// ============================================================================
 
 export type AttachmentRemoveProps = ComponentProps<typeof Button> & {
   readonly label?: string;

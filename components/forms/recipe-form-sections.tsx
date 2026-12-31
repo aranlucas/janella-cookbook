@@ -279,15 +279,7 @@ export function IngredientFields({ open, onToggle }: SectionProps) {
       removeIngredient(0);
     }
 
-    appendIngredient(
-      parsed.map((ingredient) => ({
-        quantity: ingredient.quantity,
-        unit: ingredient.unit,
-        name: ingredient.name,
-        notes: ingredient.notes,
-        group: ingredient.group,
-      })),
-    );
+    appendIngredient(parsed);
 
     setBulkIngredients("");
     toast.success(`Added ${parsed.length} ingredient${parsed.length === 1 ? "" : "s"}`);

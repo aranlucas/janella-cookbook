@@ -2,7 +2,6 @@
 
 import type { ChatStatus, FileUIPart } from "ai";
 import type {
-  ChangeEvent,
   ChangeEventHandler,
   ClipboardEventHandler,
   ComponentProps,
@@ -10,7 +9,6 @@ import type {
   FormEventHandler,
   HTMLAttributes,
   KeyboardEventHandler,
-  PropsWithChildren,
   RefObject,
 } from "react";
 
@@ -30,22 +28,15 @@ import { cn } from "@/lib/utils";
 import { z } from "zod";
 import {
   LocalAttachmentsContext,
-  PromptInputController,
-  useOptionalPromptInputController,
   usePromptInputAttachments,
 } from "@/components/ai-elements/prompt-input-context";
 import type {
   AttachmentsContext,
-  PromptInputControllerProps,
   PromptInputFile,
 } from "@/components/ai-elements/prompt-input-context";
 import { CornerDownLeftIcon, ImageIcon, PlusIcon, SquareIcon, XIcon } from "lucide-react";
 import { nanoid } from "nanoid";
 import { Children, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-
-// ============================================================================
-// Helpers
-// ============================================================================
 
 const convertBlobUrlToDataUrl = async (url: string): Promise<string | null> => {
   try {
@@ -130,69 +121,6 @@ function useAttachmentFiles() {
 
   return { files, add, remove, clear };
 }
-
-export type PromptInputProviderProps = PropsWithChildren<{
-  readonly initialInput?: string;
-}>;
-
-/**
- * Optional global provider that lifts PromptInput state outside of PromptInput.
- * If you don't use it, PromptInput stays fully self-managed.
- */
-export const PromptInputProvider = ({
-  initialInput: initialTextInput = "",
-  children,
-}: Readonly<PromptInputProviderProps>) => {
-  // ----- textInput state
-  const [textInput, setTextInput] = useState(initialTextInput);
-  const clearInput = useCallback(() => setTextInput(""), []);
-
-  // ----- attachments state (global when wrapped)
-  const { files: attachmentFiles, add, remove, clear } = useAttachmentFiles();
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const openRef = useRef<() => void>(() => {});
-
-  const openFileDialog = useCallback(() => {
-    openRef.current?.();
-  }, []);
-
-  const attachments = useMemo<PromptInputControllerProps["attachments"]>(
-    () => ({
-      add,
-      clear,
-      fileInputRef,
-      files: attachmentFiles,
-      openFileDialog,
-      remove,
-    }),
-    [attachmentFiles, add, remove, clear, openFileDialog],
-  );
-
-  const registerFileInput = useCallback(
-    (ref: RefObject<HTMLInputElement | null>, open: () => void) => {
-      fileInputRef.current = ref.current;
-      openRef.current = open;
-    },
-    [],
-  );
-
-  const controller = useMemo<PromptInputControllerProps>(
-    () => ({
-      registerFileInput,
-      attachments,
-      textInput: {
-        clear: clearInput,
-        setInput: setTextInput,
-        value: textInput,
-      },
-    }),
-    [textInput, clearInput, attachments, registerFileInput],
-  );
-
-  return (
-    <PromptInputController.Provider value={controller}>{children}</PromptInputController.Provider>
-  );
-};
 
 export type PromptInputActionAddAttachmentsProps = ComponentProps<typeof DropdownMenuItem> & {
   readonly label?: string;
@@ -299,22 +227,12 @@ export const PromptInput = ({
   children,
   ...props
 }: Readonly<PromptInputProps>) => {
-  const controller = useOptionalPromptInputController();
-  const usingProvider = !!controller;
-
   const inputRef = useRef<HTMLInputElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
 
-  const local = useAttachmentFiles();
+  const { files, add: addFiles, remove, clear: clearAttachments } = useAttachmentFiles();
 
-  const {
-    files,
-    add: addFiles,
-    remove,
-    clear: clearAttachments,
-  } = controller?.attachments ?? local;
-
-  const openFileDialogLocal = useCallback(() => {
+  const openFileDialog = useCallback(() => {
     inputRef.current?.click();
   }, []);
 
@@ -364,19 +282,6 @@ export const PromptInput = ({
     [matchesAccept, maxFiles, onError, addFiles],
   );
 
-  const openFileDialog = usingProvider
-    ? controller.attachments.openFileDialog
-    : openFileDialogLocal;
-
-  // Let provider know about our hidden file input so external menus can call openFileDialog()
-  useEffect(() => {
-    if (!usingProvider) {
-      return;
-    }
-
-    controller.registerFileInput(inputRef, () => inputRef.current?.click());
-  }, [usingProvider, controller]);
-
   useAttachmentDrop(formRef, globalDrop, add);
 
   const handleChange: ChangeEventHandler<HTMLInputElement> = useCallback(
@@ -394,13 +299,11 @@ export const PromptInput = ({
   const attachmentsCtx = useMemo<AttachmentsContext>(
     () => ({
       add,
-      clear: clearAttachments,
-      fileInputRef: inputRef,
       files,
       openFileDialog,
       remove,
     }),
-    [files, add, remove, clearAttachments, openFileDialog],
+    [files, add, remove, openFileDialog],
   );
 
   const submitForm = useCallback(
@@ -409,21 +312,12 @@ export const PromptInput = ({
 
       const form = event.currentTarget;
 
-      const text = usingProvider
-        ? controller.textInput.value
-        : (() => {
-            const formData = new FormData(form);
-
-            const message = z.string().safeParse(formData.get("message"));
-
-            return message.success ? message.data : "";
-          })();
+      const message = z.string().safeParse(new FormData(form).get("message"));
+      const text = message.success ? message.data : "";
 
       // Reset form immediately after capturing text to avoid race condition
       // where user input during async blob conversion would be lost
-      if (!usingProvider) {
-        form.reset();
-      }
+      form.reset();
 
       try {
         const convertedFiles: FileUIPart[] = await Promise.all(
@@ -444,15 +338,11 @@ export const PromptInput = ({
 
         await onSubmit({ files: convertedFiles, text }, event);
         clearAttachments();
-
-        if (usingProvider) {
-          controller.textInput.clear();
-        }
       } catch {
         // Don't clear on error - user may want to retry
       }
     },
-    [usingProvider, controller, files, onSubmit, clearAttachments],
+    [files, onSubmit, clearAttachments],
   );
 
   const handleSubmit: FormEventHandler<HTMLFormElement> = useCallback(
@@ -464,8 +354,8 @@ export const PromptInput = ({
     [submitForm],
   );
 
-  const inner = (
-    <>
+  return (
+    <LocalAttachmentsContext.Provider value={attachmentsCtx}>
       <input
         accept={accept}
         aria-label="Upload files"
@@ -479,12 +369,6 @@ export const PromptInput = ({
       <form className={cn("w-full", className)} onSubmit={handleSubmit} ref={formRef} {...props}>
         <InputGroup className="overflow-hidden">{children}</InputGroup>
       </form>
-    </>
-  );
-
-  return (
-    <LocalAttachmentsContext.Provider value={attachmentsCtx}>
-      {inner}
     </LocalAttachmentsContext.Provider>
   );
 };
@@ -496,13 +380,11 @@ export const PromptInputBody = ({ className, ...props }: HTMLAttributes<HTMLDivE
 export type PromptInputTextareaProps = ComponentProps<typeof InputGroupTextarea>;
 
 export const PromptInputTextarea = ({
-  onChange,
   onKeyDown,
   className,
   placeholder = "What would you like to know?",
   ...props
 }: PromptInputTextareaProps) => {
-  const controller = useOptionalPromptInputController();
   const attachments = usePromptInputAttachments();
   const isComposing = useRef(false);
 
@@ -586,18 +468,6 @@ export const PromptInputTextarea = ({
     isComposing.current = true;
   }, []);
 
-  const controlledProps = controller
-    ? {
-        onChange: (e: ChangeEvent<HTMLTextAreaElement>) => {
-          controller.textInput.setInput(e.currentTarget.value);
-          onChange?.(e);
-        },
-        value: controller.textInput.value,
-      }
-    : {
-        onChange,
-      };
-
   return (
     <InputGroupTextarea
       className={cn("field-sizing-content max-h-48 min-h-16", className)}
@@ -608,7 +478,6 @@ export const PromptInputTextarea = ({
       onPaste={handlePaste}
       placeholder={placeholder}
       {...props}
-      {...controlledProps}
     />
   );
 };
