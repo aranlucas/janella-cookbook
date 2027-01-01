@@ -13,8 +13,10 @@ vi.mock("next/server", () => ({ after: vi.fn() }));
 
 afterEach(() => vi.restoreAllMocks());
 
-function setupTiming() {
-  vi.spyOn(prisma.recipe, "findUnique").mockResolvedValue(makeRecipe({ cuisine: "Thai" }));
+function setupTiming(totalTime = 30) {
+  vi.spyOn(prisma.recipe, "findUnique").mockResolvedValue(
+    makeRecipe({ cuisine: "Thai", totalTime }),
+  );
   const update = vi.spyOn(prisma.recipe, "update").mockResolvedValue(makeRecipe());
   vi.spyOn(prisma, "$executeRaw").mockResolvedValue(1);
   vi.spyOn(prisma, "$transaction").mockImplementation((run) => run(prisma));
@@ -41,6 +43,20 @@ test.each(cases)("timing update $input writes total $totalTime", async ({ input,
 
   expect(result.success).toBe(true);
   expect(update).toHaveBeenCalledOnce();
+  expect(update.mock.calls[0]?.[0].data.totalTime).toBe(totalTime);
+});
+
+// The edit form has no total field and always submits both other times. Renaming a dish that chills
+// overnight must not shorten it to its hands-on time.
+test.each([
+  ["both times are unchanged", { title: "Trifle", prepTime: 10, cookTime: 20 }, 480],
+  ["a time is corrected", { prepTime: 15, cookTime: 20 }, 480],
+  ["the parts outgrow it", { prepTime: 10, cookTime: 600 }, 610],
+])("a saved total that includes chilling, when %s", async (_name, input, totalTime) => {
+  const update = setupTiming(480);
+
+  await updateRecipeAs(cook, "recipe", input);
+
   expect(update.mock.calls[0]?.[0].data.totalTime).toBe(totalTime);
 });
 

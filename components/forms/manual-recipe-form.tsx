@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { createRecipe, updateRecipe } from "@/lib/actions";
 import { recipeInputSchema, recipeDraftSchema, type RecipeInputSchema } from "@/lib/validations";
+import { carryTotalTime } from "@/lib/total-time";
 import { cn } from "@/lib/utils";
 import type { RecipeWithRelations, RecipeInput } from "@/types/recipe";
 
@@ -181,7 +182,10 @@ export function ManualRecipeForm({
       }
     };
 
-    persistDraft();
+    // An untouched copy of a saved recipe is not a draft. Storing it would hide later versions.
+    if (!isEditing) {
+      persistDraft();
+    }
 
     const unsubscribe = form.subscribe({
       formState: { values: true },
@@ -189,7 +193,7 @@ export function ManualRecipeForm({
     });
 
     return unsubscribe;
-  }, [form, storageKey]);
+  }, [form, isEditing, storageKey]);
 
   const toggleSection = (section: FormSection) => {
     setSectionOpen((current) => ({
@@ -203,7 +207,8 @@ export function ManualRecipeForm({
       ...data,
       prepTime: data.prepTime ?? undefined,
       cookTime: data.cookTime ?? undefined,
-      totalTime: data.totalTime ?? undefined,
+      // Only an imported draft has a total. It is not on the form, so keep it true to the times.
+      totalTime: draft && data.totalTime ? (carryTotalTime(draft, data) ?? undefined) : undefined,
       rating: data.rating ?? undefined,
       ingredients: data.ingredients.map((ing, idx) => ({
         ...ing,

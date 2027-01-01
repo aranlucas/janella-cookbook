@@ -17,6 +17,10 @@ interface ChatState {
   readonly stop: () => Promise<void>;
 }
 
+interface FakeVoiceInputProps {
+  readonly onTranscript: (text: string) => void;
+}
+
 const chat = vi.hoisted((): ChatState => ({
   status: "ready",
   error: undefined,
@@ -33,7 +37,13 @@ vi.mock("@ai-sdk/react", () => ({ useChat: () => chat }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn(), success: vi.fn() } }));
 
 // oxlint-disable-next-line anti-slop/no-module-mocking -- useChat streams from a live endpoint, and the browser voice API is absent in jsdom
-vi.mock("@/components/chatbot/voice-input", () => ({ VoiceInput: () => null }));
+vi.mock("@/components/chatbot/voice-input", () => ({
+  VoiceInput: ({ onTranscript }: FakeVoiceInputProps) => (
+    <button type="button" onClick={() => onTranscript("rice")}>
+      Dictate
+    </button>
+  ),
+}));
 
 const { ChatInterface } = await import("@/components/chatbot/chat-interface");
 
@@ -122,6 +132,19 @@ test("a photo taken with 'Take a photo' is attached to the message", async () =>
   fireEvent.click(await screen.findByRole("menuitem", { name: /Take a photo/ }));
 
   expect(await screen.findByRole("button", { name: "Remove" })).toBeTruthy();
+});
+
+test.each([
+  ["chicken and", "chicken and rice"],
+  ["chicken and ", "chicken and rice"],
+  ["", "rice"],
+])("dictating after typing '%s' keeps the words apart", async (typed, expected) => {
+  render(<ChatInterface />);
+  const box = await screen.findByRole<HTMLTextAreaElement>("textbox");
+  fireEvent.change(box, { target: { value: typed } });
+  fireEvent.click(screen.getByRole("button", { name: "Dictate" }));
+
+  expect(box.value).toBe(expected);
 });
 
 test("a failed grocery sign-in shows its reason once and clears it from the address", async () => {

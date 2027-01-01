@@ -85,6 +85,12 @@ describe("a step's saved duration", () => {
     ]);
   });
 
+  test("a long step without spaces is cut to one label", () => {
+    expect(
+      shown("鍋に水を入れて火にかけ沸騰したら麺を入れて時々かき混ぜながら茹でて湯を切る", 10),
+    ).toEqual(["10 min (鍋に水を入れて火にかけ沸騰したら麺を入れて時々かき混ぜながら茹で…)"]);
+  });
+
   test("zero is not a timer", () => {
     expect(shown("Serve.", 0)).toEqual([]);
   });

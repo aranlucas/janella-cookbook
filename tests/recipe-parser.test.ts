@@ -187,6 +187,25 @@ describe("extractStructuredRecipe", () => {
     });
   });
 
+  // Some publishers write every part of the duration, even the zero years and months.
+  test.each([
+    ["P0Y0M0DT0H35M0.000S", 35],
+    ["P0Y0M0DT1H5M0S", 65],
+    ["P0M0DT0H0M", undefined],
+  ])("reads the duration %s as %s minutes", (cookTime, minutes) => {
+    const recipe = extractStructuredRecipe(
+      `<script type="application/ld+json">${JSON.stringify({
+        "@type": "Recipe",
+        name: "Toast",
+        recipeIngredient: ["1 slice bread"],
+        recipeInstructions: "Toast the bread.",
+        cookTime,
+      })}</script>`,
+    );
+
+    expect(recipe?.cookTime).toBe(minutes);
+  });
+
   test("reads a recipe inside a template before later JSON-LD blocks", () => {
     expect(
       extractStructuredRecipe(

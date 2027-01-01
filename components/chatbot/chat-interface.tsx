@@ -535,7 +535,10 @@ export function ChatInterface({ recipeContext }: ChatInterfaceProps) {
   };
 
   const handleVoiceTranscript = useCallback((transcript: string) => {
-    setText((prev) => prev + transcript);
+    // Speech starts without a space, so it would run into the last typed word.
+    setText((prev) =>
+      /\S$/.test(prev) && /^\S/.test(transcript) ? `${prev} ${transcript}` : prev + transcript,
+    );
     haptic("success");
   }, []);
 

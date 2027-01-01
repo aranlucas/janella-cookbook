@@ -67,9 +67,25 @@ describe("servings", () => {
     ["Makes 1-1/2 dozen", 1.5, "Makes 3 dozen"],
     ["Serves 4-6", 4, "Serves 8-12"],
     ["Makes 1 (9-inch) pie", 1, "Makes 2 (9-inch) pie"],
+    ["1 9-inch pie", 1, "2 9-inch pie"],
+    ["12 ounces", 12, "24 ounces"],
+    ["2 x 9-inch loaves", 2, "4 x 9-inch loaves"],
+    ["12-15 cookies", 12, "24-30 cookies"],
   ])("'%s' is written for %d and doubles to '%s'", (servings, base, doubled) => {
     expect(readServings(servings)).toBe(base);
     expect(scaleServings(servings, 2)).toBe(doubled);
+  });
+
+  // "One" is the yield here. Nine is the size of the pan.
+  test.each([
+    "Makes one 9-inch pie",
+    "One 9x13-inch pan",
+    "one 8½-inch loaf",
+    "one 23 cm cake",
+    "One 12-ounce jar",
+  ])("the size in '%s' is not a number of servings", (servings) => {
+    expect(readServings(servings)).toBeNull();
+    expect(scaleServings(servings, 2)).toBe(servings);
   });
 
   test.each([null, "", "a crowd", "0", "1/0"])("%s has no number to scale from", (servings) => {

@@ -70,8 +70,9 @@ function steps(value: JsonValue): StructuredStep[] {
   return [];
 }
 
+// Years and months have no fixed length, so they are read only when they are zero.
 const ISO_DURATION =
-  /^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i;
+  /^P(?:0+Y)?(?:0+M)?(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i;
 
 /** ISO 8601 duration ("PT1H30M") as minutes; missing, malformed and "PT0M" (common for unknown) are undefined. */
 const durationSchema = z
