@@ -140,6 +140,15 @@ describe("parseIngredientLine", () => {
   });
 });
 
+function recipeBlock(name: string) {
+  return `<script type="application/ld+json">${JSON.stringify({
+    "@type": "Recipe",
+    name,
+    recipeIngredient: ["1 pear"],
+    recipeInstructions: "Slice and serve.",
+  })}</script>`;
+}
+
 describe("extractStructuredRecipe", () => {
   test("cleans schema.org text and keeps fields the model path would return", () => {
     const recipe = extractStructuredRecipe(
@@ -176,6 +185,14 @@ describe("extractStructuredRecipe", () => {
       cuisine: "American",
       course: "SIDE",
     });
+  });
+
+  test("reads a recipe inside a template before later JSON-LD blocks", () => {
+    expect(
+      extractStructuredRecipe(
+        `<template>${recipeBlock("Pear slices")}</template>${recipeBlock("Later")}`,
+      ),
+    ).toMatchObject({ title: "Pear slices" });
   });
 
   test("ignores malformed fields instead of rejecting the recipe", () => {
