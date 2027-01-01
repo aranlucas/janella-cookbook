@@ -60,7 +60,7 @@ export function TimerDock() {
   return (
     <aside
       aria-label="Cooking timers"
-      className="no-print fixed inset-x-3 inset-bs-16 z-40 rounded-2xl shadow-lg sm:inset-s-auto sm:inset-bs-20 sm:w-96"
+      className="no-print fixed inset-x-3 inset-bs-16 z-40 rounded-2xl shadow-lg timer-dock-anchor sm:inset-s-auto sm:inset-bs-20 sm:w-96"
     >
       <TimerAlert finished={finished} />
       <TimerRow

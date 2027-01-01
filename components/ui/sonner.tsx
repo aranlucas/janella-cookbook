@@ -9,10 +9,16 @@ import {
   Loader2Icon,
 } from "lucide-react";
 
+/** The bottom of the screen holds the main buttons: cook mode, the recipe form, chat. */
+const OFFSET = { top: "var(--toast-top)" };
+
 const Toaster = (props: ToasterProps) => (
   <Sonner
     theme="system"
     className="group"
+    position="top-center"
+    offset={OFFSET}
+    mobileOffset={OFFSET}
     icons={{
       success: <CircleCheckIcon className="size-4" />,
       info: <InfoIcon className="size-4" />,

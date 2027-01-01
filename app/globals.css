@@ -59,6 +59,12 @@
 :root {
   --radius: 0.625rem;
 
+  /* Toasts start below the site and cook mode headers, and below the timer dock when it shows */
+  --toast-top: 6rem;
+  @supports (top: anchor(--timer-dock bottom)) {
+    --toast-top: calc(anchor(--timer-dock bottom, 5.25rem) + 0.75rem);
+  }
+
   /* Bold Earthy Modern - Light Mode */
   --background: #faf5ed; /* Warm Cream */
   --foreground: #2d2926; /* Rich Charcoal */
@@ -188,6 +194,10 @@
 
 @utility cook-nav-grid {
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+
+@utility timer-dock-anchor {
+  anchor-name: --timer-dock;
 }
 
 @utility max-w-chat-user {
