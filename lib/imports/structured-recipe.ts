@@ -1,10 +1,12 @@
-import * as cheerio from "cheerio";
+import { compile } from "css-select";
+import type { Document } from "domhandler";
+import { findAll, textContent } from "domutils";
 import { z } from "zod";
 import { isJsonArray, jsonValueSchema, readJsonObject, readJsonString } from "@/lib/json";
 import type { Course, ParsedRecipe } from "@/types/recipe";
 import type { JsonObject, JsonValue } from "@/types/json";
 import { parseIngredientLine } from "./ingredient-line";
-import { cleanText } from "./text";
+import { cleanText, parsePage } from "./text";
 
 interface StructuredStep {
   text: string;
@@ -173,14 +175,12 @@ const schemaOrgRecipeSchema = z
   }));
 
 /** Every schema.org Recipe in the page's JSON-LD blocks, complete or not. */
-export function readStructuredRecipes(html: string): ParsedRecipe[] {
-  const $ = cheerio.load(html);
-
-  return $('script[type="application/ld+json"]')
-    .toArray()
+export function readStructuredRecipes(page: Document): ParsedRecipe[] {
+  // Walk document fragments too. Some sites put their first recipe in a template.
+  return findAll(compile('script[type="application/ld+json"]'), page)
     .flatMap((element) => {
       try {
-        return findRecipes(jsonValueSchema.parse(JSON.parse($(element).text())));
+        return findRecipes(jsonValueSchema.parse(JSON.parse(textContent(element))));
       } catch {
         return []; // Skip malformed blocks.
       }
@@ -195,5 +195,5 @@ export function isCompleteRecipe(recipe: ParsedRecipe): boolean {
 
 /** The first schema.org Recipe complete enough to save without calling a model. */
 export function extractStructuredRecipe(html: string): ParsedRecipe | undefined {
-  return readStructuredRecipes(html).find(isCompleteRecipe);
+  return readStructuredRecipes(parsePage(html)).find(isCompleteRecipe);
 }

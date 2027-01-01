@@ -1,5 +1,14 @@
 import { APICallError, generateText, NoObjectGeneratedError, Output, type UserContent } from "ai";
-import { load, type CheerioAPI } from "cheerio";
+import { compile } from "css-select";
+import { type Document, Text } from "domhandler";
+import {
+  appendChild,
+  findAll,
+  findOne,
+  removeElement,
+  replaceElement,
+  textContent,
+} from "domutils";
 import { errAsync, ResultAsync } from "neverthrow";
 import { fetchRecipeSource } from "@/lib/imports/fetch-source";
 import {
@@ -8,7 +17,7 @@ import {
   type CleanParsedRecipe,
 } from "@/lib/imports/recipe-schema";
 import { isCompleteRecipe, readStructuredRecipes } from "@/lib/imports/structured-recipe";
-import { cleanText } from "@/lib/imports/text";
+import { cleanText, parsePage } from "@/lib/imports/text";
 import type { ParsedRecipe } from "@/types/recipe";
 import { model } from "./ai";
 import { ExternalApiError, RecipeParseError, AppError } from "./errors";
@@ -113,11 +122,11 @@ function attempt<T>(promise: Promise<T>): ResultAsync<T, AppError> {
 }
 
 /** Recipe image: schema.org data, then Open Graph, then Twitter Card. */
-function pageImage($: CheerioAPI, href: string, structured: readonly ParsedRecipe[]) {
+function pageImage(page: Document, href: string, structured: readonly ParsedRecipe[]) {
   const image =
     structured.find((recipe) => recipe.imageUrl)?.imageUrl ??
-    $('meta[property="og:image"]').attr("content") ??
-    $('meta[name="twitter:image"]').attr("content");
+    findOne(compile('meta[property="og:image"]'), page)?.attribs.content ??
+    findOne(compile('meta[name="twitter:image"]'), page)?.attribs.content;
 
   return image && URL.canParse(image, href)
     ? (normalizeRecipeImageUrl(new URL(image, href).href) ?? undefined)
@@ -128,18 +137,28 @@ function pageImage($: CheerioAPI, href: string, structured: readonly ParsedRecip
  * Reduce a page to readable text with line breaks between blocks. Raw HTML is
  * mostly scripts and markup, which slows the model down and can overflow its context.
  */
-function pageText($: CheerioAPI, structured: readonly ParsedRecipe[]): string {
-  const title = cleanText($("title").first().text());
+function pageText(page: Document, structured: readonly ParsedRecipe[]): string {
+  const titleElement = findOne(compile("title"), page);
+  const title = titleElement && cleanText(textContent(titleElement));
+  const elements = (selector: string) => findAll(compile(selector), page);
 
-  $(
+  const ignored =
     "script, style, noscript, template, svg, iframe, nav, footer, aside, form, button, " +
-      '[class*="comment"], [id*="comment"]',
-  ).remove();
-  $("br").replaceWith("\n");
-  $("p, li, tr, h1, h2, h3, h4, h5, h6, div, section").append("\n");
+    '[class*="comment"], [id*="comment"]';
 
-  const body = $("body")
-    .text()
+  for (const element of elements(ignored)) {
+    removeElement(element);
+  }
+
+  for (const br of elements("br")) {
+    replaceElement(br, new Text("\n"));
+  }
+
+  for (const block of elements("p, li, tr, h1, h2, h3, h4, h5, h6, div, section")) {
+    appendChild(block, new Text("\n"));
+  }
+
+  const body = textContent(elements("body"))
     .split("\n")
     .map((line) => line.replaceAll(/\s+/g, " ").trim())
     .filter(Boolean)
@@ -161,9 +180,9 @@ function pageText($: CheerioAPI, structured: readonly ParsedRecipe[]): string {
  * otherwise the page text goes to the recipe model.
  */
 export async function parseRecipeFromHtml(html: string, href: string): Promise<ParsedRecipe> {
-  const $ = load(html);
-  const structured = readStructuredRecipes(html);
-  const imageUrl = pageImage($, href, structured);
+  const page = parsePage(html);
+  const structured = readStructuredRecipes(page);
+  const imageUrl = pageImage(page, href, structured);
   const source = { label: "page" };
   const complete = structured.find(isCompleteRecipe);
 
@@ -173,7 +192,7 @@ export async function parseRecipeFromHtml(html: string, href: string): Promise<P
 
   const recipe = await generateRecipe(
     "The source is the text of a recipe web page.",
-    `Extract the recipe from this page (${href}).\n\n${pageText($, structured)}`,
+    `Extract the recipe from this page (${href}).\n\n${pageText(page, structured)}`,
     source,
   );
 
