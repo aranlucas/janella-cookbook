@@ -32,7 +32,7 @@ const FIRST_AMOUNT = new RegExp(RANGE, "i");
 
 /** What follows a size, like "9-inch", "9x13" or "12-ounce": the pan or the jar, not the yield. */
 const AFTER_SIZE =
-  /^(?:x\d|\s*-?\s*(?:inch|cm\b|["”″])|-(?:oz|ounce|cup|pint|quart|pound|lb|gram|g\b|ml\b))/i;
+  /^(?:x\d|["”″]|\s*-?\s*(?:inch|cm\b)|-(?:oz|ounce|cup|pint|quart|pound|lb|gram|g\b|ml\b))/i;
 
 /** Close enough to a kitchen fraction to write it as one. */
 const TOLERANCE = 0.01;

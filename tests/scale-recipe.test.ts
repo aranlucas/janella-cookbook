@@ -71,6 +71,7 @@ describe("servings", () => {
     ["12 ounces", 12, "24 ounces"],
     ["2 x 9-inch loaves", 2, "4 x 9-inch loaves"],
     ["12-15 cookies", 12, "24-30 cookies"],
+    ['Makes 12 "everything" bagels', 12, 'Makes 24 "everything" bagels'],
   ])("'%s' is written for %d and doubles to '%s'", (servings, base, doubled) => {
     expect(readServings(servings)).toBe(base);
     expect(scaleServings(servings, 2)).toBe(doubled);
@@ -83,6 +84,7 @@ describe("servings", () => {
     "one 8½-inch loaf",
     "one 23 cm cake",
     "One 12-ounce jar",
+    'one 9" pie',
   ])("the size in '%s' is not a number of servings", (servings) => {
     expect(readServings(servings)).toBeNull();
     expect(scaleServings(servings, 2)).toBe(servings);
