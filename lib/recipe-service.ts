@@ -4,6 +4,7 @@ import { ok, err, safeTry, ResultAsync } from "neverthrow";
 import { prisma } from "@/lib/prisma";
 import { recipeRelations } from "@/lib/recipe-queries";
 import { generateUniqueSlug, generateTagSlug } from "@/lib/slug";
+import { carryTotalTime } from "@/lib/total-time";
 import { favoriteRecipeSchema, recipeIdSchema, recipeInputSchema } from "@/lib/validations";
 import { canManageRecipe, type RecipeOwnership, type Viewer } from "@/lib/permissions";
 import { z } from "zod";
@@ -315,16 +316,17 @@ export async function updateRecipeAs(
       slug = yield* generateUniqueSlug(input.title, id).safeUnwrap();
     }
 
-    // Preserve an explicit total when timing fields are untouched. A derived
-    // total is persisted before generating the canonical search projection.
+    // The edit form submits both times even when neither changed, and has no total to submit.
+    // The total is persisted before generating the canonical search projection.
     let totalTime: number | null | undefined;
 
     if (input.totalTime !== undefined) {
       totalTime = input.totalTime;
     } else if (input.prepTime !== undefined || input.cookTime !== undefined) {
-      totalTime =
-        (input.prepTime !== undefined ? (input.prepTime ?? 0) : (existing.prepTime ?? 0)) +
-          (input.cookTime !== undefined ? (input.cookTime ?? 0) : (existing.cookTime ?? 0)) || null;
+      totalTime = carryTotalTime(existing, {
+        prepTime: input.prepTime === undefined ? existing.prepTime : input.prepTime,
+        cookTime: input.cookTime === undefined ? existing.cookTime : input.cookTime,
+      });
     }
 
     const updateData: Prisma.RecipeUpdateInput = {

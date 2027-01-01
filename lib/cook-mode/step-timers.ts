@@ -184,7 +184,11 @@ function shorten(text: string): string {
     return words.charAt(0).toUpperCase() + words.slice(1);
   }
 
-  return `${shorten(words.slice(0, words.lastIndexOf(" ", LABEL_LENGTH)).replace(/[\s,;:.]+$/, ""))}…`;
+  // Japanese, a long link and similar text may have no space to cut at.
+  const space = words.lastIndexOf(" ", LABEL_LENGTH);
+  const end = space === -1 ? LABEL_LENGTH : space;
+
+  return `${shorten(words.slice(0, end).replace(/[\s,;:.]+$/, ""))}…`;
 }
 
 /** The words from a cooking verb to the end of what it acts on. Null when there is no verb. */

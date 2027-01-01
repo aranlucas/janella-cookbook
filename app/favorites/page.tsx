@@ -28,7 +28,7 @@ function getFavoriteRecipes(userId: string, page: number) {
       favoritedBy: userId,
       limit: RECIPES_PER_PAGE,
       offset: (page - 1) * RECIPES_PER_PAGE,
-      orderBy: { title: "asc" },
+      orderBy: [{ title: "asc" }, { id: "asc" }],
     },
     "card",
   );

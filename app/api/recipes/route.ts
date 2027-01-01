@@ -49,7 +49,8 @@ export async function GET(request: NextRequest) {
       maxTime,
       limit,
       offset,
-      orderBy: { [sort]: order },
+      // The id keeps recipes with equal values in one place across pages.
+      orderBy: [{ [sort]: order }, { id: "asc" }],
     }),
     (error) => toAppError(thrownValueSchema.parse(error)),
   ).match(

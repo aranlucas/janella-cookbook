@@ -30,6 +30,10 @@ const RANGE = String.raw`(${AMOUNT})(?:(\s*(?:-|–|—|\bto\b)\s*)(${AMOUNT}))?
 const QUANTITY = new RegExp(String.raw`^\s*${RANGE}(?!-|\s*${GLYPH})((?:[^\d(]|\([^)]*\))*)$`, "i");
 const FIRST_AMOUNT = new RegExp(RANGE, "i");
 
+/** What follows a size, like "9-inch", "9x13" or "12-ounce": the pan or the jar, not the yield. */
+const AFTER_SIZE =
+  /^(?:x\d|["”″]|\s*-?\s*(?:inch|cm\b)|-(?:oz|ounce|cup|pint|quart|pound|lb|gram|g\b|ml\b))/i;
+
 /** Close enough to a kitchen fraction to write it as one. */
 const TOLERANCE = 0.01;
 
@@ -110,12 +114,19 @@ export function scaleQuantity(quantity: string, factor: number): string {
   return factor !== 1 && QUANTITY.test(quantity) ? scaleFirstAmount(quantity, factor) : quantity;
 }
 
+/** "Makes one 9-inch pie" gives its yield as a word, and only its size as a number. */
+function startsWithSize(servings: string): boolean {
+  const match = FIRST_AMOUNT.exec(servings);
+
+  return match !== null && AFTER_SIZE.test(servings.slice(match.index + match[0].length));
+}
+
 /** The number a recipe is written for: 4 for "4 servings" or "Serves 4-6". Null without one. */
 export function readServings(servings: string | null | undefined): number | null {
-  return servings ? readFirstAmount(servings) : null;
+  return servings && !startsWithSize(servings) ? readFirstAmount(servings) : null;
 }
 
 /** Scale the yield in its own words: "Serves 4-6" doubles to "Serves 8-12". */
 export function scaleServings(servings: string, factor: number): string {
-  return factor === 1 ? servings : scaleFirstAmount(servings, factor);
+  return factor === 1 || startsWithSize(servings) ? servings : scaleFirstAmount(servings, factor);
 }
